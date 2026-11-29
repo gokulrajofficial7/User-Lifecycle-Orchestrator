@@ -1,0 +1,408 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { ApiError } from '@/api/client';
+import { deleteEmployee, listEmployees, type EmployeeDto } from '@/api/employees';
+import {
+  Button,
+  ConfirmDialog,
+  DataTable,
+  Drawer,
+  Pill,
+  SearchInput,
+  useToastStore,
+  type DataTableColumn,
+} from '@/components/ui';
+import { formatEmploymentType, getInitials, mapEmployeeStatus } from '@/lib/employeeStatus';
+
+/**
+ * People Directory matching 04-people-with-drawer.png with real backend search, filters, pagination, and 520px drawer.
+ */
+export function PeoplePage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const pushToast = useToastStore((s) => s.push);
+
+  const [page, setPage] = useState(0);
+  const [search, setSearch] = useState('');
+  const [department, setDepartment] = useState('');
+  const [employmentType, setEmploymentType] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [selectedEmployee, setSelectedEmployee] = useState<EmployeeDto | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const employeesQuery = useQuery({
+    queryKey: ['employees', { page, search, department, employmentType, statusFilter }],
+    queryFn: () =>
+      listEmployees({
+        page,
+        size: 20,
+        search,
+        department,
+        employmentType,
+        status: statusFilter,
+      }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteEmployee(id),
+    onSuccess: async () => {
+      pushToast({
+        variant: 'success',
+        title: 'Employee deleted',
+        description: 'Draft employee record removed and audited.',
+      });
+      setConfirmDeleteOpen(false);
+      setSelectedEmployee(null);
+      await queryClient.invalidateQueries({ queryKey: ['employees'] });
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    onError: (err) => {
+      const msg = err instanceof ApiError ? err.message : 'Unable to delete employee.';
+      pushToast({ variant: 'error', title: 'Delete rejected', description: msg });
+      setConfirmDeleteOpen(false);
+    },
+  });
+
+  const employees = employeesQuery.data?.content ?? [];
+  const totalElements = employeesQuery.data?.totalElements;
+  const totalPages = employeesQuery.data?.totalPages ?? 0;
+
+  const columns: DataTableColumn<EmployeeDto>[] = [
+    {
+      key: 'person',
+      header: 'Person',
+      render: (emp) => (
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-canvas font-mono text-[11px] font-medium text-secondary-text">
+            {getInitials(emp.name)}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-medium text-primary-text">{emp.name}</p>
+            <p className="truncate text-[11px] text-secondary-text">{emp.email}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      render: (emp) => (
+        <div className="min-w-0">
+          <p className="truncate text-primary-text">{emp.jobRole}</p>
+          <p className="truncate text-[11px] text-secondary-text">{emp.department}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'type',
+      header: 'Type',
+      render: (emp) => (
+        <span className="text-secondary-text">{formatEmploymentType(emp.employmentType)}</span>
+      ),
+    },
+    {
+      key: 'state',
+      header: 'State',
+      render: (emp) => {
+        const mapped = mapEmployeeStatus(emp.status);
+        return <Pill status={mapped.pillStatus} label={mapped.label} />;
+      },
+    },
+    {
+      key: 'manager',
+      header: 'Manager',
+      render: (emp) => <span className="text-secondary-text">{emp.managerName ?? '—'}</span>,
+    },
+  ];
+
+  const handleOpenNew = () => {
+    const next = new URLSearchParams(searchParams);
+    next.set('new', '1');
+    setSearchParams(next);
+  };
+
+  const selectedStatus = selectedEmployee ? mapEmployeeStatus(selectedEmployee.status) : null;
+  const canDeleteSelected = selectedEmployee?.status === 'DRAFT';
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-primary-text">People</h1>
+          <p className="mt-0.5 text-[12px] tabular-nums text-secondary-text">
+            {totalElements !== undefined
+              ? `${totalElements} ${totalElements === 1 ? 'employee' : 'employees'} in this workspace`
+              : 'Employee lifecycle directory'}
+          </p>
+        </div>
+
+        <Button variant="primary" size="sm" onClick={handleOpenNew}>
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          New employee
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SearchInput
+          value={search}
+          onChange={(val) => {
+            setSearch(val);
+            setPage(0);
+          }}
+          placeholder="Search name or email"
+          aria-label="Search employees"
+          className="w-full sm:w-64"
+        />
+
+        <input
+          type="text"
+          value={department}
+          onChange={(e) => {
+            setDepartment(e.target.value);
+            setPage(0);
+          }}
+          placeholder="Department"
+          aria-label="Filter by department"
+          className="h-8 w-full rounded-sm border border-border-medium bg-surface px-2.5 text-[12px] text-primary-text placeholder:text-secondary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink sm:w-40"
+        />
+
+        <select
+          value={employmentType}
+          onChange={(e) => {
+            setEmploymentType(e.target.value);
+            setPage(0);
+          }}
+          aria-label="Filter by employment type"
+          className="h-8 rounded-sm border border-border-medium bg-surface px-2.5 text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        >
+          <option value="">Type: Any</option>
+          <option value="FULL_TIME">Full-time</option>
+          <option value="INTERN">Intern</option>
+          <option value="CONTRACTOR">Contractor</option>
+        </select>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(0);
+          }}
+          aria-label="Filter by status"
+          className="h-8 rounded-sm border border-border-medium bg-surface px-2.5 text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        >
+          <option value="">State: Any</option>
+          <option value="DRAFT">Draft</option>
+          <option value="PENDING_APPROVAL">Pending Approval</option>
+          <option value="PROVISIONING">Provisioning</option>
+          <option value="PROVISIONED">Provisioned</option>
+          <option value="CHANGE_REQUIRES_REVIEW">Needs Review</option>
+          <option value="PARTIAL_FAILURE">Partial Failure</option>
+          <option value="SCHEDULED_REVOCATION">Scheduled Revocation</option>
+          <option value="AUTO_REVOKING">Auto-Revoking</option>
+          <option value="REVOKED">Revoked</option>
+        </select>
+      </div>
+
+      {/* Error */}
+      {employeesQuery.isError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-4 py-3 text-[12px] text-status-failed-text"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {(employeesQuery.error as Error | null)?.message || 'Failed to load employees.'}
+            </span>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => void employeesQuery.refetch()}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {/* Table */}
+      <DataTable<EmployeeDto>
+        data={employees}
+        columns={columns}
+        rowKey={(emp) => emp.id}
+        isLoading={employeesQuery.isLoading}
+        onRowClick={(emp) => setSelectedEmployee(emp)}
+        emptyTitle="No employees match the current filters"
+        emptyDescription="Adjust your search or create a new employee record."
+        emptyAction={
+          <Button variant="primary" size="sm" onClick={handleOpenNew}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            New employee
+          </Button>
+        }
+      />
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between border-t border-border-light pt-3 text-[12px] text-secondary-text">
+          <span className="tabular-nums">
+            Page {page + 1} of {totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={page <= 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={page + 1 >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Employee Details Drawer */}
+      <Drawer
+        open={Boolean(selectedEmployee)}
+        onClose={() => setSelectedEmployee(null)}
+        title={selectedEmployee?.name ?? ''}
+        subtitle={
+          selectedEmployee
+            ? `${selectedEmployee.jobRole}, ${formatEmploymentType(selectedEmployee.employmentType)}`
+            : undefined
+        }
+        footer={
+          selectedEmployee && (
+            <div className="flex w-full items-center justify-between gap-3">
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={!canDeleteSelected}
+                title={
+                  canDeleteSelected
+                    ? 'Delete draft employee'
+                    : 'Only DRAFT employees can be deleted'
+                }
+                onClick={() => setConfirmDeleteOpen(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Delete
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  next.set('edit', String(selectedEmployee.id));
+                  setSearchParams(next);
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit details
+              </Button>
+            </div>
+          )
+        }
+      >
+        {selectedEmployee && (
+          <div className="space-y-5">
+            {selectedStatus && (
+              <div className="flex items-center gap-3">
+                <Pill status={selectedStatus.pillStatus} label={selectedStatus.label} />
+                <span className="font-mono text-[11px] tabular-nums text-secondary-text">
+                  ID #{selectedEmployee.id}
+                </span>
+              </div>
+            )}
+
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-md border border-border-light bg-canvas p-4 text-[12px]">
+              <div>
+                <dt className="text-secondary-text">Email</dt>
+                <dd className="mt-0.5 font-medium text-primary-text">{selectedEmployee.email}</dd>
+              </div>
+              <div>
+                <dt className="text-secondary-text">Department</dt>
+                <dd className="mt-0.5 font-medium text-primary-text">
+                  {selectedEmployee.department}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-secondary-text">Location</dt>
+                <dd className="mt-0.5 font-medium text-primary-text">
+                  {selectedEmployee.location}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-secondary-text">Manager</dt>
+                <dd className="mt-0.5 font-medium text-primary-text">
+                  {selectedEmployee.managerName ?? 'Unassigned'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-secondary-text">GitHub</dt>
+                <dd className="mt-0.5 font-mono text-primary-text">
+                  {selectedEmployee.githubUsername ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-secondary-text">Discord</dt>
+                <dd className="mt-0.5 font-mono text-primary-text">
+                  {selectedEmployee.discordId ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-secondary-text">Start date</dt>
+                <dd className="mt-0.5 font-mono tabular-nums text-primary-text">
+                  {selectedEmployee.startDate ?? '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-secondary-text">Expiry date</dt>
+                <dd className="mt-0.5 font-mono tabular-nums text-primary-text">
+                  {selectedEmployee.expiryDate ?? '—'}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="rounded-md border border-border-light bg-surface p-4 text-[12px] text-secondary-text">
+              <p className="font-medium text-primary-text">Provisioning &amp; Access Grants</p>
+              <p className="mt-1">
+                Connector execution logs and active grants will appear here in Day 3 when Joiner
+                provisioning workflows are enabled.
+              </p>
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      {/* Safe DRAFT Delete Confirmation */}
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          if (selectedEmployee) {
+            deleteMutation.mutate(selectedEmployee.id);
+          }
+        }}
+        title="Delete draft employee?"
+        description={
+          selectedEmployee
+            ? `This will permanently delete ${selectedEmployee.name} (${selectedEmployee.email}) and record the deletion in the audit log.`
+            : ''
+        }
+        confirmLabel="Delete employee"
+        variant="danger"
+        isLoading={deleteMutation.isPending}
+      />
+    </div>
+  );
+}
