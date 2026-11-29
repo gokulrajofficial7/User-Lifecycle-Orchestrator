@@ -66,6 +66,10 @@ class AuthAndRbacTest {
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.update("DELETE FROM provisioning_tasks");
+        jdbcTemplate.update("DELETE FROM access_grants");
+        jdbcTemplate.update("DELETE FROM approval_requests");
+        jdbcTemplate.update("DELETE FROM residue_findings");
         jdbcTemplate.update("DELETE FROM employees");
         userRepository.deleteAll();
 

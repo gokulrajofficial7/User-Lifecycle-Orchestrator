@@ -1,5 +1,8 @@
 package com.ulo.employees;
 
+import com.ulo.approvals.ApprovalService;
+import com.ulo.approvals.LifecycleTriggerRequest;
+import com.ulo.approvals.LifecycleTriggerResponse;
 import com.ulo.auth.UserPrincipal;
 import com.ulo.common.dto.PagedResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,9 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class EmployeeController {
 
     private final EmployeeService employeeService;
+    private final ApprovalService approvalService;
 
-    public EmployeeController(EmployeeService employeeService) {
+    public EmployeeController(EmployeeService employeeService, ApprovalService approvalService) {
         this.employeeService = employeeService;
+        this.approvalService = approvalService;
     }
 
     @GetMapping
@@ -87,5 +92,15 @@ public class EmployeeController {
     ) {
         employeeService.deleteEmployee(id, principal);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/trigger")
+    @Operation(summary = "Evaluate policies and trigger a JOINER, MOVER, or LEAVER lifecycle transition")
+    public LifecycleTriggerResponse triggerLifecycle(
+            @PathVariable Long id,
+            @Valid @RequestBody LifecycleTriggerRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return approvalService.triggerLifecycle(id, request.trigger(), principal);
     }
 }

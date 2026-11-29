@@ -25,7 +25,7 @@ class FlywayMigrationTest {
     @Test
     void allMigrationsAppliedCleanly() {
         var applied = flyway.info().applied();
-        assertThat(applied.length).isGreaterThanOrEqualTo(13);
+        assertThat(applied.length).isGreaterThanOrEqualTo(14);
     }
 
     @Test
