@@ -31,3 +31,16 @@
   - `AuditController` exposing `GET /api/v1/audit/verify` restricted to `HR_ADMIN` (`@PreAuthorize("hasRole('HR_ADMIN')")`).
   - Set JVM default timezone to UTC in `UloApplication`.
 - **Verification**: `./mvnw test` — 18/18 tests passed (`AuditServiceTest` 7/7, `FlywayMigrationTest` 4/4, `UloApplicationTests` 7/7).
+
+## Module 3 — Authentication and RBAC (`feature/day1-auth-rbac`)
+- **Status**: Complete
+- **Summary**:
+  - `com.ulo.users`: `Role` (`HR_ADMIN`, `MANAGER`), `User` JPA entity, `UserRepository`.
+  - `com.ulo.auth`:
+    - `POST /api/v1/auth/login` & `GET /api/v1/auth/me` matching the exact auth contract.
+    - `JwtService` (JJWT, HS512/HMAC-SHA, issuer validation, production startup check requiring `JWT_SECRET` >= 32 bytes) & `JwtAuthenticationFilter`.
+    - `LoginRateLimiter` (bounded, concurrency-safe fixed-window rate limiter returning RFC 7807 `429`).
+    - `AdminBootstrapRunner` (idempotent `HR_ADMIN` bootstrap from `BOOTSTRAP_ADMIN_*` env vars, fails in `prod` if missing when no `HR_ADMIN` exists, no default password).
+    - `AccessControlService` (`@accessControl.isManagerOfEmployee(...)` for manager-ownership RBAC).
+    - Auth event auditing via `AuditService` (`AUTH_LOGIN_SUCCESS`, `AUTH_LOGIN_FAILED` / `AUTH_LOGIN_RATE_LIMITED` in `REQUIRES_NEW` tx).
+- **Verification**: `./mvnw test` — 26/26 tests passed (`AuthAndRbacTest` 8/8, `AuditServiceTest` 7/7, `FlywayMigrationTest` 4/4, `UloApplicationTests` 7/7).
