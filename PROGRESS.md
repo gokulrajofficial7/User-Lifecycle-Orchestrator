@@ -44,3 +44,58 @@
     - `AccessControlService` (`@accessControl.isManagerOfEmployee(...)` for manager-ownership RBAC).
     - Auth event auditing via `AuditService` (`AUTH_LOGIN_SUCCESS`, `AUTH_LOGIN_FAILED` / `AUTH_LOGIN_RATE_LIMITED` in `REQUIRES_NEW` tx).
 - **Verification**: `./mvnw test` — 26/26 tests passed (`AuthAndRbacTest` 8/8, `AuditServiceTest` 7/7, `FlywayMigrationTest` 4/4, `UloApplicationTests` 7/7).
+
+
+# Backend Day 2 Progress
+
+## Module 1 — Employee Domain and API (`feature/day2-employees`)
+- **Status**: DONE
+- **Commit**: `051aeca`
+- **Files Changed**:
+  - `backend/src/main/resources/db/migration/V12__day2_employees_columns.sql`
+  - `backend/src/main/java/com/ulo/employees/*` (`Employee`, `EmployeeStatus`, `EmploymentType`, `EmployeeRepository`, `EmployeeSpecifications`, `EmployeeRequest`, `EmployeeResponse`, `EmployeeService`, `EmployeeController`)
+  - `backend/src/main/java/com/ulo/common/dto/PagedResponse.java`
+  - `backend/src/main/java/com/ulo/auth/AccessControlService.java`
+  - `backend/src/main/java/com/ulo/{approvals,provisioning,grants,residue}/*Ref*.java`
+  - `backend/src/test/java/com/ulo/employees/EmployeeControllerTest.java`, `backend/src/test/java/com/ulo/FlywayMigrationTest.java`
+- **Commands & Results**: `./mvnw.cmd clean test` -> `BUILD SUCCESS` (31/31 tests passed).
+- **Known Gaps**: None.
+- **Next Step**: Module 2 — Manager User Management.
+
+## Module 2 — Manager User Management (`feature/day2-manager-management`)
+- **Status**: DONE
+- **Commit**: `7d601f6`
+- **Files Changed**:
+  - `backend/src/main/java/com/ulo/users/UserRepository.java`
+  - `backend/src/main/java/com/ulo/users/ManagerCreateRequest.java`
+  - `backend/src/main/java/com/ulo/users/ManagerResponse.java`
+  - `backend/src/main/java/com/ulo/users/ManagerService.java`
+  - `backend/src/main/java/com/ulo/users/ManagerController.java`
+  - `backend/src/test/java/com/ulo/users/ManagerControllerTest.java`
+- **Commands & Results**: `./mvnw.cmd test` -> `BUILD SUCCESS` (34/34 tests passed).
+- **Known Gaps**: None.
+- **Next Step**: Module 3 — Policy Engine.
+
+## Module 3 — Policy Engine (`feature/day2-policy-engine`)
+- **Status**: DONE
+- **Commit**: `d1c602d`
+- **Files Changed**:
+  - `backend/src/main/resources/db/migration/V13__day2_policies_columns.sql`
+  - `backend/src/main/java/com/ulo/policies/*` (`Policy`, `PolicyRepository`, `PolicyTrigger`, `PolicyField`, `PolicyOperator`, `PolicyApp`, `PolicyActionType`, `PolicyCondition`, `PolicyConditions`, `PolicyAction`, `PolicyRequest`, `PolicyResponse`, `PolicySimulationRequest`, `PolicySimulationResponse`, `PolicyValidator`, `PolicyEvaluationService`)
+  - `backend/src/test/java/com/ulo/policies/PolicyEvaluationServiceTest.java`, `backend/src/test/java/com/ulo/FlywayMigrationTest.java`
+- **Commands & Results**: `./mvnw.cmd test -Dtest=PolicyEvaluationServiceTest` -> `BUILD SUCCESS` (3/3 tests passed).
+- **Known Gaps**: None.
+- **Next Step**: Module 4 — Policy API and Audit.
+
+## Module 4 — Policy API and Audit (`feature/day2-policy-api`)
+- **Status**: DONE
+- **Commit**: `c17448b`
+- **Files Changed**:
+  - `backend/src/main/java/com/ulo/policies/PolicyService.java`
+  - `backend/src/main/java/com/ulo/policies/PolicyController.java`
+  - `backend/src/main/java/com/ulo/common/exception/GlobalExceptionHandler.java`
+  - `backend/src/main/resources/application.yml`
+  - `backend/src/test/java/com/ulo/policies/PolicyControllerTest.java`
+- **Commands & Results**: `./mvnw.cmd clean verify` -> `BUILD SUCCESS` (Surefire: 40/40 passed; Failsafe `MySqlFlywayContainerIT`: 1 skipped because Docker Desktop daemon is not running).
+- **Known Gaps**: Live MySQL 8 Testcontainers run (`MySqlFlywayContainerIT`) skipped until Docker Desktop daemon is started.
+- **Next Step**: Day 3 (after user approval).
