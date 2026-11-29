@@ -20,3 +20,14 @@
   - Documentation added: `docs/ER_DIAGRAM.md` and `docs/DATABASE_DESIGN.md`.
   - Tests added: `FlywayMigrationTest` (verifies all 11 migrations, all 10 tables, omitted summary columns, genesis row) and `MySqlFlywayContainerIT` (Testcontainers MySQL 8.0, `disabledWithoutDocker = true`).
 - **Verification**: `./mvnw clean test` — 11/11 tests passed (`FlywayMigrationTest` 4/4, `UloApplicationTests` 7/7). Note: `MySqlFlywayContainerIT` requires Docker daemon to run.
+
+## Module 3A — Audit Hash Chain (`feature/day1-audit-chain`)
+- **Status**: Complete
+- **Summary**:
+  - `AuditLog` JPA entity & `AuditLogRepository` with `SELECT ... ORDER BY seq DESC LIMIT 1 FOR UPDATE` (`findLatestForUpdate`).
+  - `CanonicalJsonSerializer` with recursive key sorting and secret redaction (`password`, `secret`, `token`, `authorization`, `apikey`, `privatekey`, `credential` -> `"[REDACTED]"`).
+  - `AuditHashUtil` implementing `SHA-256(prevHash + canonicalPayload + createdAt)` with UTC `yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'` microsecond precision.
+  - `AuditService` with `record(...)`, `recordInNewTransaction(...)` (`REQUIRES_NEW`), and `verifyChain()`.
+  - `AuditController` exposing `GET /api/v1/audit/verify` restricted to `HR_ADMIN` (`@PreAuthorize("hasRole('HR_ADMIN')")`).
+  - Set JVM default timezone to UTC in `UloApplication`.
+- **Verification**: `./mvnw test` — 18/18 tests passed (`AuditServiceTest` 7/7, `FlywayMigrationTest` 4/4, `UloApplicationTests` 7/7).
