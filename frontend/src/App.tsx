@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { SessionRestorer } from '@/components/auth/SessionRestorer';
 import { AppShell } from '@/components/layout/AppShell';
+import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { DesignSystemShowcasePage } from '@/pages/dev/DesignSystemShowcasePage';
@@ -11,6 +12,7 @@ export default function App() {
     <>
       <SessionRestorer />
       <Routes>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
 
         {import.meta.env.DEV && (
@@ -19,7 +21,6 @@ export default function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route
               path="/dashboard"
               element={
