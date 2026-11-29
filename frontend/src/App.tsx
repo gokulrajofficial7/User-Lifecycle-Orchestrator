@@ -8,6 +8,7 @@ import { DashboardPage } from '@/pages/DashboardPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { PeoplePage } from '@/pages/PeoplePage';
+import { PoliciesPage } from '@/pages/PoliciesPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { DesignSystemShowcasePage } from '@/pages/dev/DesignSystemShowcasePage';
 
@@ -64,15 +65,7 @@ export default function App() {
                 />
               }
             />
-            <Route
-              path="/policies"
-              element={
-                <PlaceholderPage
-                  title="Access Policies"
-                  description="Role-based provisioning rules and policy engine configuration."
-                />
-              }
-            />
+            <Route path="/policies" element={<PoliciesPage />} />
             <Route
               path="/audit"
               element={
