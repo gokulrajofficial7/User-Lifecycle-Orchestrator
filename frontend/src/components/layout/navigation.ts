@@ -25,12 +25,15 @@ export interface NavGroup {
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Operations',
+    label: 'Overview',
+    items: [{ label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard }],
+  },
+  {
+    label: 'Identity',
     items: [
-      { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
       { label: 'People', path: '/people', icon: Users },
       { label: 'Approvals', path: '/approvals', icon: CheckSquare },
-      { label: 'Access', path: '/access', icon: KeyRound },
+      { label: 'Access & Expiry', path: '/access', icon: KeyRound },
     ],
   },
   {
@@ -38,12 +41,12 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Workflows', path: '/workflows', icon: GitBranch },
       { label: 'Policies', path: '/policies', icon: ShieldAlert },
-      { label: 'Audit', path: '/audit', icon: FileSearch },
-      { label: 'Residue', path: '/residue', icon: Activity },
+      { label: 'Audit Log', path: '/audit', icon: FileSearch },
+      { label: 'Residue Findings', path: '/residue', icon: Activity },
     ],
   },
   {
-    label: 'Platform',
+    label: 'Operations',
     items: [
       { label: 'Integrations', path: '/integrations', icon: Plug },
       { label: 'Reports', path: '/reports', icon: BarChart3 },
@@ -51,13 +54,24 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-const ROUTE_TITLES: Record<string, string> = Object.fromEntries(
-  NAV_GROUPS.flatMap((group) => group.items.map((item) => [item.path, item.label])),
+export interface BreadcrumbPair {
+  group: string;
+  title: string;
+}
+
+const ROUTE_META: Record<string, BreadcrumbPair> = Object.fromEntries(
+  NAV_GROUPS.flatMap((group) =>
+    group.items.map((item) => [item.path, { group: group.label, title: item.label }]),
+  ),
 );
 
 /**
- * Resolves a human-readable page title for the topbar from the current pathname.
+ * Resolves group + page title for topbar breadcrumbs.
  */
+export function getRouteBreadcrumb(pathname: string): BreadcrumbPair {
+  return ROUTE_META[pathname] ?? { group: 'Overview', title: 'Orchestrator' };
+}
+
 export function getRouteTitle(pathname: string): string {
-  return ROUTE_TITLES[pathname] ?? 'User Lifecycle Orchestrator';
+  return getRouteBreadcrumb(pathname).title;
 }

@@ -1,15 +1,26 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { SessionRestorer } from '@/components/auth/SessionRestorer';
 import { AppShell } from '@/components/layout/AppShell';
+import { DashboardPage } from '@/pages/DashboardPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { DesignSystemShowcasePage } from '@/pages/dev/DesignSystemShowcasePage';
 
+const appQueryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: false,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
 export default function App() {
   return (
-    <>
+    <QueryClientProvider client={appQueryClient}>
       <SessionRestorer />
       <Routes>
         <Route path="/" element={<LandingPage />} />
@@ -21,15 +32,7 @@ export default function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
-            <Route
-              path="/dashboard"
-              element={
-                <PlaceholderPage
-                  title="Operations Dashboard"
-                  description="Lifecycle metrics, pending approvals, and connector health will appear here."
-                />
-              }
-            />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route
               path="/people"
               element={
@@ -116,6 +119,6 @@ export default function App() {
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
-    </>
+    </QueryClientProvider>
   );
 }

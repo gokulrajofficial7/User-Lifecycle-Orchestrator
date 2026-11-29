@@ -24,6 +24,12 @@ describe('LoginPage and Real Auth Flow', () => {
       user: null,
       status: 'unauthenticated',
     });
+    server.use(
+      http.get(`${API_BASE}/api/v1/employees`, () =>
+        HttpResponse.json({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }),
+      ),
+      http.get(`${API_BASE}/api/v1/policies`, () => HttpResponse.json([])),
+    );
   });
 
   it('renders split-screen hero, monochrome connector marks, and login form', () => {
@@ -259,7 +265,7 @@ describe('LoginPage and Real Auth Flow', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('heading', { name: 'Sign in to ULO' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     await waitFor(() => {
       expect(window.sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBeNull();
       expect(useAuthStore.getState().status).toBe('unauthenticated');

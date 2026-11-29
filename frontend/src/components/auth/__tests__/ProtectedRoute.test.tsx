@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import App from '@/App';
@@ -38,10 +38,10 @@ describe('ProtectedRoute and AppShell', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Sign in to ULO' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('renders AppShell with 232px sidebar, all 3 nav groups, and 10 routes when authenticated', async () => {
+  it('renders AppShell with 232px sidebar, all 4 nav groups, and 10 routes when authenticated', async () => {
     const user = userEvent.setup();
     useAuthStore.getState().setSession('valid-jwt', {
       id: 1,
@@ -59,19 +59,20 @@ describe('ProtectedRoute and AppShell', () => {
     const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
     expect(nav.closest('aside')).toHaveClass('w-sidebar');
 
-    expect(screen.getByText('Operations')).toBeInTheDocument();
-    expect(screen.getByText('Governance')).toBeInTheDocument();
-    expect(screen.getByText('Platform')).toBeInTheDocument();
+    expect(within(nav).getByText('Overview')).toBeInTheDocument();
+    expect(within(nav).getByText('Identity')).toBeInTheDocument();
+    expect(within(nav).getByText('Governance')).toBeInTheDocument();
+    expect(within(nav).getByText('Operations')).toBeInTheDocument();
 
     const expectedRoutes = [
       'Dashboard',
       'People',
       'Approvals',
-      'Access',
+      'Access & Expiry',
       'Workflows',
       'Policies',
-      'Audit',
-      'Residue',
+      'Audit Log',
+      'Residue Findings',
       'Integrations',
       'Reports',
     ];
