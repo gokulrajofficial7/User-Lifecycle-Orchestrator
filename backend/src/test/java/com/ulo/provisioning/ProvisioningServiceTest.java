@@ -3,6 +3,7 @@ package com.ulo.provisioning;
 import com.ulo.audit.AuditLogRepository;
 import com.ulo.audit.AuditService;
 import com.ulo.auth.JwtService;
+import com.ulo.connectors.ConnectorRouter;
 import com.ulo.employees.Employee;
 import com.ulo.employees.EmployeeRepository;
 import com.ulo.employees.EmployeeStatus;
@@ -51,7 +52,7 @@ class ProvisioningServiceTest {
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @MockitoBean
-    private ConnectorExecutor connectorExecutor;
+    private ConnectorRouter connectorExecutor;
 
     private String adminToken;
     private Employee employee;
