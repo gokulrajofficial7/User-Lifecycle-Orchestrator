@@ -1,0 +1,42 @@
+package com.ulo.employees;
+
+import com.ulo.users.User;
+
+import java.time.LocalDate;
+
+public record EmployeeResponse(
+        Long id,
+        String name,
+        String email,
+        String githubUsername,
+        String discordId,
+        String department,
+        String jobRole,
+        EmploymentType employmentType,
+        String location,
+        Long managerId,
+        String managerName,
+        String status,
+        LocalDate startDate,
+        LocalDate expiryDate
+) {
+    public static EmployeeResponse from(Employee employee) {
+        User manager = employee.getManager();
+        return new EmployeeResponse(
+                employee.getId(),
+                employee.getName(),
+                employee.getEmail(),
+                employee.getGithubUsername(),
+                employee.getDiscordId(),
+                employee.getDepartment(),
+                employee.getJobRole(),
+                employee.getEmploymentType(),
+                employee.getLocation(),
+                manager != null ? manager.getId() : null,
+                manager != null ? manager.getName() : null,
+                employee.getStatus().name(),
+                employee.getStartDate(),
+                employee.getExpiryDate()
+        );
+    }
+}

@@ -1,0 +1,13 @@
+package com.ulo.employees;
+
+public enum EmployeeStatus {
+    DRAFT,
+    PENDING_APPROVAL,
+    PROVISIONING,
+    PROVISIONED,
+    CHANGE_REQUIRES_REVIEW,
+    PARTIAL_FAILURE,
+    SCHEDULED_REVOCATION,
+    AUTO_REVOKING,
+    REVOKED
+}
