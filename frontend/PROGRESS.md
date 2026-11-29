@@ -13,3 +13,10 @@
 - **Components (11)**: `Button`, `Pill`, `StatStrip`, `DataTable`, `Drawer`, `Node`, `ToastContainer`/`useToastStore`, `EmptyState`, `Skeleton`/`SkeletonText`, `SearchInput`, `ConfirmDialog`.
 - **Showcase**: Dev-only route `/dev/design-system` guarded by `import.meta.env.DEV`.
 - **Verification**: `npm run test` (16/16), `npm run typecheck`, `npm run lint` (0 warnings), `npm run format`, `npm run build` all passing.
+
+## Module 5 — Authenticated App Shell (`feature/day1-app-shell`)
+- **Status**: Complete
+- **Auth Store**: `useAuthStore` (`accessToken`, `user`, `status: 'restoring' | 'authenticated' | 'unauthenticated'`, `setSession`, `setStatus`, `logout`) using `sessionStorage` only (`ulo_access_token`).
+- **Route Guard**: `ProtectedRoute` handling `restoring`, `unauthenticated` redirect to `/login`, and `authenticated` outlet.
+- **App Shell**: `232px` (`w-sidebar`) `Sidebar` with 3 navigation groups (`Operations`, `Governance`, `Platform`), `Topbar`, and 10 placeholder routes (`/dashboard`, `/people`, `/approvals`, `/access`, `/workflows`, `/policies`, `/audit`, `/residue`, `/integrations`, `/reports`).
+- **Verification**: `npm run test` (22/22), `npm run typecheck`, `npm run lint` (0 warnings), `npm run format`, `npm run build` all passing.
