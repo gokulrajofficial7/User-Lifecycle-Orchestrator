@@ -48,6 +48,8 @@ spring:
     time-zone: UTC
     serialization:
       write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: true
 
 management:
   endpoints:
