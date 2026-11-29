@@ -6,3 +6,10 @@
 - **Fonts**: Self-hosted `@fontsource/geist-sans`, `@fontsource/instrument-serif`, `@fontsource-variable/jetbrains-mono` (no external CDN/Google Fonts).
 - **Config**: `@/*` path alias, `.env.example` (`VITE_API_BASE_URL=http://localhost:8080`), scripts (`dev`, `build`, `lint`, `format`, `typecheck`, `test`).
 - **Verification**: `npm run test` (2/2), `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build` all passing.
+
+## Module 4 — Design System (`feature/day1-design-system`)
+- **Status**: Complete
+- **Tokens**: Core colors (`#0F172A`, `#FFFFFF`, `#F8FAFC`, `#E2E8F0`, `#CBD5E1`, `#64748B`), all 6 semantic status pill color sets, shadows (`xs`, `sm`, `md`, `float`), radii (`6px`, `10px`, `16px`), dimension tokens (`232px` sidebar, `520px` drawer, `280px` node, `320px` inspector), spring presets `(400, 30)` and `(260, 26)`, `.glass`, `.dot-grid`, `.dot-grid-masked`, and `prefers-reduced-motion`.
+- **Components (11)**: `Button`, `Pill`, `StatStrip`, `DataTable`, `Drawer`, `Node`, `ToastContainer`/`useToastStore`, `EmptyState`, `Skeleton`/`SkeletonText`, `SearchInput`, `ConfirmDialog`.
+- **Showcase**: Dev-only route `/dev/design-system` guarded by `import.meta.env.DEV`.
+- **Verification**: `npm run test` (16/16), `npm run typecheck`, `npm run lint` (0 warnings), `npm run format`, `npm run build` all passing.

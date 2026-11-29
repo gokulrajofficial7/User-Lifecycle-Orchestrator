@@ -1,4 +1,5 @@
 import { Routes, Route } from 'react-router-dom';
+import { DesignSystemShowcasePage } from '@/pages/dev/DesignSystemShowcasePage';
 
 function HomePage() {
   return (
@@ -15,6 +16,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      {import.meta.env.DEV && (
+        <Route path="/dev/design-system" element={<DesignSystemShowcasePage />} />
+      )}
     </Routes>
   );
 }
