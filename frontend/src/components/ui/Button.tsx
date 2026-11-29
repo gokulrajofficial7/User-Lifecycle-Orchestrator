@@ -76,7 +76,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             </span>
           )
         )}
-        <span>{children}</span>
+        <span className="inline-flex items-center gap-1.5">{children}</span>
         {!isLoading && rightIcon && (
           <span className="inline-flex shrink-0 items-center" aria-hidden="true">
             {rightIcon}
