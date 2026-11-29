@@ -66,6 +66,29 @@
 - **Files**: `frontend/src/components/policies/PolicySimulationPanel.tsx`, `frontend/src/pages/PoliciesPage.tsx`, `frontend/src/pages/__tests__/PoliciesPage.test.tsx`.
 - **Verification**: `npm run test` (41/41), `npm run typecheck`, `npm run lint` passed.
 
-## Module 9 & Visual QA (`feature/day2-visual-qa`)
-- **Visual QA (1440px / 820px)**: NOT PERFORMED (no browser/screenshot tooling available in this environment).
-- **Workflow Builder (`05-workflow-builder.png`)**: Documented in `docs/DESIGN_REFERENCE_SPEC.md`; preserved for Day 3 (no workflow execution or persistence implemented).
+## Module 9 & Visual QA (`feature/day2-visual-qa` -> `ca583d9`)
+- **Visual QA (1440px / 820px)**: PASSED on `day2/frontend` (`ca583d9`) against live `local` backend on `8080` and Vite on `5173`. Fixed leading-icon vertical alignment in `Button.tsx` and re-verified at `1440x900`.
+- **Workflow Builder (`05-workflow-builder.png`)**: Documented in `docs/DESIGN_REFERENCE_SPEC.md`; preserved for Day 3/4.
+
+# Frontend Day 3 Progress
+
+## Module 5 — Approval Workflows UI & Lifecycle Triggers (`feature/day3-approval-ui`)
+- **Status**: DONE (`032447d`)
+- **Files**: `frontend/src/api/{approvals,provisioning,grants,integrations}.ts`, `frontend/src/pages/ApprovalsPage.tsx`, `frontend/src/pages/__tests__/ApprovalsPage.test.tsx`, `frontend/src/pages/PeoplePage.tsx`, `frontend/src/App.tsx`.
+- **Summary**: `/approvals` route with `StatStrip`, filterable approval queue, `520px` detail drawer, approve/reject/override actions, and lifecycle trigger actions (`JOINER` / `MOVER` / `LEAVER`) on `/people`.
+
+## Module 6 — Provisioning & Access Verification UI (`feature/day3-provisioning-ui`)
+- **Status**: DONE (`90e9817`)
+- **Files**: `frontend/src/pages/AccessPage.tsx`, `frontend/src/pages/__tests__/AccessPage.test.tsx`, `frontend/src/App.tsx`.
+- **Summary**: `/access` route displaying access grants and provisioning task execution logs with retry controls for `FAILED` / `DEAD` tasks.
+
+## Module 7 — Integrations & Connector Health UI (`feature/day3-integration-ui`)
+- **Status**: DONE (`2bddb40`)
+- **Files**: `frontend/src/pages/IntegrationsPage.tsx`, `frontend/src/pages/__tests__/IntegrationsPage.test.tsx`, `frontend/src/App.tsx`.
+- **Summary**: `/integrations` route for GitHub, Discord, Slack, and Email connector configuration (write-only masked secrets) and live `POST /api/v1/integrations/{system}/test` health checks.
+
+## Module 8 — Day 3 Frontend Security & QA (`feature/day3-security-and-qa`)
+- **Status**: DONE
+- **Verification**: `npm run test` (12 files, 45/45 passed), `npm run typecheck` (0 errors), `npm run lint` (0 errors/warnings), `npm run format` (passed), `npm run build` (`2049` modules, passed).
+- **Known Gaps**: Browser screenshot QA for Day 3 pages (`/approvals`, `/access`, `/integrations`) is `NOT VERIFIED`.
+

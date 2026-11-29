@@ -99,3 +99,57 @@
 - **Commands & Results**: `./mvnw.cmd clean verify` -> `BUILD SUCCESS` (Surefire: 40/40 passed; Failsafe `MySqlFlywayContainerIT`: 1 skipped because Docker Desktop daemon is not running).
 - **Known Gaps**: Live MySQL 8 Testcontainers run (`MySqlFlywayContainerIT`) skipped until Docker Desktop daemon is started.
 - **Next Step**: Day 3 (after user approval).
+
+# Phase A — Day 2 Final Acceptance & Consolidation (`day2/frontend` -> `integration/full-consolidation`)
+- **Status**: DONE (`ca583d9`)
+- **Summary**: Completed security audit, `Button.tsx` icon alignment fix, `.prettierrc` `endOfLine`, Visual QA at `1440x900` and `820x900`, and live E2E verification against `local` backend on `8080`.
+- **Verification**: `npm run test` (9 files, 41/41 passed), `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build` all passing.
+
+# Day 3 — Approval Workflows, Provisioning Execution & Connector Integration (`day3/approval-provisioning-connectors`)
+
+## Module 0 — Day 3 Implementation Plan (`feature/day3-implementation-plan`)
+- **Status**: DONE (`450cadb`)
+- **Files**: `docs/DAY3_IMPLEMENTATION_PLAN.md`
+
+## Module 1 — Approval Workflows & Lifecycle Trigger Backend (`feature/day3-approval-backend`)
+- **Status**: DONE (`f3f6500`)
+- **Files**: `V14__day3_lifecycle_execution_columns.sql`, `com.ulo.approvals/*`, `EmployeeController.java`, `ApprovalServiceTest.java`, `FlywayMigrationTest.java`, `AuthAndRbacTest.java`.
+- **Verification**: `./mvnw.cmd clean test` -> 42/42 passed.
+
+## Module 2 — Provisioning Execution Engine (`feature/day3-provisioning-engine`)
+- **Status**: DONE (`4852644`)
+- **Files**: `com.ulo.provisioning/*`, `ProvisioningServiceTest.java`.
+- **Verification**: `./mvnw.cmd test` -> 45/45 passed.
+
+## Module 3 — Connector Framework & Integrations API (`feature/day3-connector-framework`)
+- **Status**: DONE (`191e904`)
+- **Files**: `UloApplication.java`, `com.ulo.connectors/*`, `com.ulo.integrations/*`, `ConnectorFrameworkTest.java`.
+- **Verification**: `./mvnw.cmd test` -> 47/47 passed (`MockRestServiceServer` HTTP contract tests).
+
+## Module 4 — Access Grant Reconciliation (`feature/day3-access-verification`)
+- **Status**: DONE (`85579cd`)
+- **Files**: `com.ulo.grants/*`, `AccessGrantReconciliationTest.java`.
+- **Verification**: `./mvnw.cmd clean verify` -> 48/48 Surefire tests passed; `MySqlFlywayContainerIT` skipped (Docker Desktop daemon not running).
+
+## Module 5 — Approval Workflows UI & Lifecycle Triggers (`feature/day3-approval-ui`)
+- **Status**: DONE (`032447d`)
+- **Files**: `frontend/src/api/{approvals,provisioning,grants,integrations}.ts`, `frontend/src/pages/ApprovalsPage.tsx`, `frontend/src/pages/__tests__/ApprovalsPage.test.tsx`, `frontend/src/pages/PeoplePage.tsx`, `frontend/src/App.tsx`.
+
+## Module 6 — Provisioning & Access Verification UI (`feature/day3-provisioning-ui`)
+- **Status**: DONE (`90e9817`)
+- **Files**: `frontend/src/pages/AccessPage.tsx`, `frontend/src/pages/__tests__/AccessPage.test.tsx`, `frontend/src/App.tsx`.
+
+## Module 7 — Integrations UI (`feature/day3-integration-ui`)
+- **Status**: DONE (`2bddb40`)
+- **Files**: `frontend/src/pages/IntegrationsPage.tsx`, `frontend/src/pages/__tests__/IntegrationsPage.test.tsx`, `frontend/src/App.tsx`.
+
+## Module 8 — Day 3 Final Security & QA (`feature/day3-security-and-qa`)
+- **Status**: DONE
+- **Verification**:
+  - Backend: `./mvnw.cmd clean verify` -> `BUILD SUCCESS`, 48/48 Surefire passed, Failsafe `MySqlFlywayContainerIT` 1 skipped (Docker Desktop daemon not running).
+  - Frontend: `npm run test` (12 files, 45/45 passed), `npm run typecheck` (0 errors), `npm run lint` (0 errors/warnings), `npm run format` (passed), `npm run build` (passed).
+- **Known Gaps**:
+  - Live external provider calls (GitHub, Discord, Slack, Email): `BLOCKED` (no live credentials in `.env`; HTTP contracts verified via `MockRestServiceServer`).
+  - Live MySQL 8 Testcontainers (`MySqlFlywayContainerIT`): skipped (Docker Desktop daemon unavailable).
+  - Day 3 UI browser screenshot QA (`/approvals`, `/access`, `/integrations`): `NOT VERIFIED`.
+
