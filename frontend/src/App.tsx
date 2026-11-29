@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { SessionRestorer } from '@/components/auth/SessionRestorer';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
@@ -7,110 +8,113 @@ import { DesignSystemShowcasePage } from '@/pages/dev/DesignSystemShowcasePage';
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
+    <>
+      <SessionRestorer />
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
 
-      {import.meta.env.DEV && (
-        <Route path="/dev/design-system" element={<DesignSystemShowcasePage />} />
-      )}
+        {import.meta.env.DEV && (
+          <Route path="/dev/design-system" element={<DesignSystemShowcasePage />} />
+        )}
 
-      <Route element={<ProtectedRoute />}>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route
-            path="/dashboard"
-            element={
-              <PlaceholderPage
-                title="Operations Dashboard"
-                description="Lifecycle metrics, pending approvals, and connector health will appear here."
-              />
-            }
-          />
-          <Route
-            path="/people"
-            element={
-              <PlaceholderPage
-                title="People Directory"
-                description="Employee Joiner, Mover, and Leaver lifecycle records."
-              />
-            }
-          />
-          <Route
-            path="/approvals"
-            element={
-              <PlaceholderPage
-                title="Approvals Queue"
-                description="Pending access requests and manager sign-offs."
-              />
-            }
-          />
-          <Route
-            path="/access"
-            element={
-              <PlaceholderPage
-                title="Access Grants"
-                description="Active entitlements across GitHub, Discord, Email, and Slack."
-              />
-            }
-          />
-          <Route
-            path="/workflows"
-            element={
-              <PlaceholderPage
-                title="Lifecycle Workflows"
-                description="Visual orchestration graphs for automated provisioning and revocation."
-              />
-            }
-          />
-          <Route
-            path="/policies"
-            element={
-              <PlaceholderPage
-                title="Access Policies"
-                description="Role-based provisioning rules and policy engine configuration."
-              />
-            }
-          />
-          <Route
-            path="/audit"
-            element={
-              <PlaceholderPage
-                title="Audit Log"
-                description="Tamper-evident hash-chained governance event ledger."
-              />
-            }
-          />
-          <Route
-            path="/residue"
-            element={
-              <PlaceholderPage
-                title="Access Residue"
-                description="Orphaned accounts and post-offboarding entitlement findings."
-              />
-            }
-          />
-          <Route
-            path="/integrations"
-            element={
-              <PlaceholderPage
-                title="Integrations"
-                description="Connector configuration for GitHub, Discord, Email, and Slack."
-              />
-            }
-          />
-          <Route
-            path="/reports"
-            element={
-              <PlaceholderPage
-                title="Compliance Reports"
-                description="License utilization, SLA metrics, and audit exports."
-              />
-            }
-          />
+        <Route element={<ProtectedRoute />}>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route
+              path="/dashboard"
+              element={
+                <PlaceholderPage
+                  title="Operations Dashboard"
+                  description="Lifecycle metrics, pending approvals, and connector health will appear here."
+                />
+              }
+            />
+            <Route
+              path="/people"
+              element={
+                <PlaceholderPage
+                  title="People Directory"
+                  description="Employee Joiner, Mover, and Leaver lifecycle records."
+                />
+              }
+            />
+            <Route
+              path="/approvals"
+              element={
+                <PlaceholderPage
+                  title="Approvals Queue"
+                  description="Pending access requests and manager sign-offs."
+                />
+              }
+            />
+            <Route
+              path="/access"
+              element={
+                <PlaceholderPage
+                  title="Access Grants"
+                  description="Active entitlements across GitHub, Discord, Email, and Slack."
+                />
+              }
+            />
+            <Route
+              path="/workflows"
+              element={
+                <PlaceholderPage
+                  title="Lifecycle Workflows"
+                  description="Visual orchestration graphs for automated provisioning and revocation."
+                />
+              }
+            />
+            <Route
+              path="/policies"
+              element={
+                <PlaceholderPage
+                  title="Access Policies"
+                  description="Role-based provisioning rules and policy engine configuration."
+                />
+              }
+            />
+            <Route
+              path="/audit"
+              element={
+                <PlaceholderPage
+                  title="Audit Log"
+                  description="Tamper-evident hash-chained governance event ledger."
+                />
+              }
+            />
+            <Route
+              path="/residue"
+              element={
+                <PlaceholderPage
+                  title="Access Residue"
+                  description="Orphaned accounts and post-offboarding entitlement findings."
+                />
+              }
+            />
+            <Route
+              path="/integrations"
+              element={
+                <PlaceholderPage
+                  title="Integrations"
+                  description="Connector configuration for GitHub, Discord, Email, and Slack."
+                />
+              }
+            />
+            <Route
+              path="/reports"
+              element={
+                <PlaceholderPage
+                  title="Compliance Reports"
+                  description="License utilization, SLA metrics, and audit exports."
+                />
+              }
+            />
+          </Route>
         </Route>
-      </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Routes>
+    </>
   );
 }

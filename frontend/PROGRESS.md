@@ -20,3 +20,10 @@
 - **Route Guard**: `ProtectedRoute` handling `restoring`, `unauthenticated` redirect to `/login`, and `authenticated` outlet.
 - **App Shell**: `232px` (`w-sidebar`) `Sidebar` with 3 navigation groups (`Operations`, `Governance`, `Platform`), `Topbar`, and 10 placeholder routes (`/dashboard`, `/people`, `/approvals`, `/access`, `/workflows`, `/policies`, `/audit`, `/residue`, `/integrations`, `/reports`).
 - **Verification**: `npm run test` (22/22), `npm run typecheck`, `npm run lint` (0 warnings), `npm run format`, `npm run build` all passing.
+
+## Module 6 — Login UI and Real Authentication (`feature/day1-login-ui`)
+- **Status**: Complete
+- **UI**: Split-screen `/login` with `.dot-grid-masked` hero panel, Instrument Serif headline `"Every identity. Accounted for."`, monochrome GitHub/Discord/Email/Slack marks, and React Hook Form + Zod sign-in form.
+- **Auth Integration**: Real `POST /api/v1/auth/login` and `GET /api/v1/auth/me` via `src/api/auth.ts` (`AuthApiError` with RFC 7807 `401`, `429`, `400` field errors, and network error handling; no mock fallback).
+- **Session Restoration**: `SessionRestorer` restores `sessionStorage` JWT on reload via `GET /api/v1/auth/me` and clears invalid/expired tokens on `401`.
+- **Verification**: `npm run test` (31/31), `npm run typecheck`, `npm run lint` (0 warnings), `npm run format`, `npm run build` all passing.
