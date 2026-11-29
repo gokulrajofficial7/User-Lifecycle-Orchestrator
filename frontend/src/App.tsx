@@ -4,6 +4,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { SessionRestorer } from '@/components/auth/SessionRestorer';
 import { AppShell } from '@/components/layout/AppShell';
 import { ToastContainer } from '@/components/ui';
+import { ApprovalsPage } from '@/pages/ApprovalsPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -38,15 +39,7 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/people" element={<PeoplePage />} />
-            <Route
-              path="/approvals"
-              element={
-                <PlaceholderPage
-                  title="Approvals Queue"
-                  description="Pending access requests and manager sign-offs."
-                />
-              }
-            />
+            <Route path="/approvals" element={<ApprovalsPage />} />
             <Route
               path="/access"
               element={

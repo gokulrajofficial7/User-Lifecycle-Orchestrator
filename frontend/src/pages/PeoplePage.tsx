@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ApiError } from '@/api/client';
+import { triggerEmployeeLifecycle } from '@/api/approvals';
 import { deleteEmployee, listEmployees, type EmployeeDto } from '@/api/employees';
+import type { PolicyTrigger } from '@/api/policies';
 import { EmployeeFormDrawer } from '@/components/people/EmployeeFormDrawer';
 import {
   Button,
@@ -63,6 +65,29 @@ export function PeoplePage() {
       const msg = err instanceof ApiError ? err.message : 'Unable to delete employee.';
       pushToast({ variant: 'error', title: 'Delete rejected', description: msg });
       setConfirmDeleteOpen(false);
+    },
+  });
+
+  const triggerMutation = useMutation({
+    mutationFn: ({ id, trigger }: { id: number; trigger: PolicyTrigger }) =>
+      triggerEmployeeLifecycle(id, trigger),
+    onSuccess: async (res) => {
+      pushToast({
+        variant: 'success',
+        title: res.requiresApproval ? 'Approval requested' : 'Provisioning queued',
+        description: `Plan v${res.planVersion} · Status: ${res.status}`,
+      });
+      setSelectedEmployee(null);
+      await queryClient.invalidateQueries({ queryKey: ['employees'] });
+      await queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      await queryClient.invalidateQueries({ queryKey: ['provisioning'] });
+    },
+    onError: (err) => {
+      pushToast({
+        variant: 'error',
+        title: 'Lifecycle trigger failed',
+        description: err instanceof ApiError ? err.message : 'Unable to trigger lifecycle.',
+      });
     },
   });
 
@@ -389,11 +414,50 @@ export function PeoplePage() {
             </dl>
 
             <div className="rounded-md border border-border-light bg-surface p-4 text-[12px] text-secondary-text">
-              <p className="font-medium text-primary-text">Provisioning &amp; Access Grants</p>
+              <p className="font-medium text-primary-text">Lifecycle Actions</p>
               <p className="mt-1">
-                Connector execution logs and active grants will appear here in Day 3 when Joiner
-                provisioning workflows are enabled.
+                Evaluate active policies for this employee and initiate approval or provisioning.
               </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(selectedEmployee.status === 'DRAFT' ||
+                  selectedEmployee.status === 'PARTIAL_FAILURE') && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    isLoading={triggerMutation.isPending}
+                    onClick={() =>
+                      triggerMutation.mutate({ id: selectedEmployee.id, trigger: 'JOINER' })
+                    }
+                  >
+                    Trigger Joiner
+                  </Button>
+                )}
+                {(selectedEmployee.status === 'PROVISIONED' ||
+                  selectedEmployee.status === 'CHANGE_REQUIRES_REVIEW') && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isLoading={triggerMutation.isPending}
+                    onClick={() =>
+                      triggerMutation.mutate({ id: selectedEmployee.id, trigger: 'MOVER' })
+                    }
+                  >
+                    Trigger Mover
+                  </Button>
+                )}
+                {selectedEmployee.status !== 'REVOKED' && (
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    isLoading={triggerMutation.isPending}
+                    onClick={() =>
+                      triggerMutation.mutate({ id: selectedEmployee.id, trigger: 'LEAVER' })
+                    }
+                  >
+                    Trigger Leaver
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         )}
