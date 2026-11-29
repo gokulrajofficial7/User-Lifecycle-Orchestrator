@@ -53,8 +53,15 @@ export function ApprovalsPage() {
   });
 
   const decisionMutation = useMutation({
-    mutationFn: ({ id, action, note }: { id: number; action: 'approve' | 'reject'; note: string }) =>
-      action === 'approve' ? approveRequest(id, note) : rejectRequest(id, note),
+    mutationFn: ({
+      id,
+      action,
+      note,
+    }: {
+      id: number;
+      action: 'approve' | 'reject';
+      note: string;
+    }) => (action === 'approve' ? approveRequest(id, note) : rejectRequest(id, note)),
     onSuccess: async (updated) => {
       pushToast({
         variant: 'success',

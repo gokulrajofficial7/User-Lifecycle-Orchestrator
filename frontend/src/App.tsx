@@ -7,6 +7,7 @@ import { ToastContainer } from '@/components/ui';
 import { AccessPage } from '@/pages/AccessPage';
 import { ApprovalsPage } from '@/pages/ApprovalsPage';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { IntegrationsPage } from '@/pages/IntegrationsPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { PeoplePage } from '@/pages/PeoplePage';
@@ -70,15 +71,7 @@ export default function App() {
                 />
               }
             />
-            <Route
-              path="/integrations"
-              element={
-                <PlaceholderPage
-                  title="Integrations"
-                  description="Connector configuration for GitHub, Discord, Email, and Slack."
-                />
-              }
-            />
+            <Route path="/integrations" element={<IntegrationsPage />} />
             <Route
               path="/reports"
               element={

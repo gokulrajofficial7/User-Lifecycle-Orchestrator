@@ -1,7 +1,8 @@
 import { apiFetch } from './client';
 import type { PolicyApp } from './policies';
 
-export type IntegrationHealthStatus = 'UNKNOWN' | 'HEALTHY' | 'UNCONFIGURED' | 'UNREACHABLE' | 'ERROR';
+export type IntegrationHealthStatus =
+  'UNKNOWN' | 'HEALTHY' | 'UNCONFIGURED' | 'UNREACHABLE' | 'ERROR';
 
 export interface IntegrationConfigDto {
   systemName: PolicyApp;

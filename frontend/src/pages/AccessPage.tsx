@@ -11,7 +11,14 @@ import {
   type ProvisioningTaskDto,
   type ProvisioningTaskStatus,
 } from '@/api/provisioning';
-import { Button, DataTable, Pill, useToastStore, type DataTableColumn, type PillStatus } from '@/components/ui';
+import {
+  Button,
+  DataTable,
+  Pill,
+  useToastStore,
+  type DataTableColumn,
+  type PillStatus,
+} from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -269,7 +276,11 @@ export function AccessPage() {
         )}
       </div>
 
-      <div role="tablist" aria-label="Access views" className="flex gap-4 border-b border-border-light">
+      <div
+        role="tablist"
+        aria-label="Access views"
+        className="flex gap-4 border-b border-border-light"
+      >
         <button
           type="button"
           role="tab"
@@ -312,9 +323,7 @@ export function AccessPage() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() =>
-              void (tab === 'grants' ? grantsQuery.refetch() : tasksQuery.refetch())
-            }
+            onClick={() => void (tab === 'grants' ? grantsQuery.refetch() : tasksQuery.refetch())}
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry

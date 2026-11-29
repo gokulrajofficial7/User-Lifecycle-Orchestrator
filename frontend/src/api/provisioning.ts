@@ -2,12 +2,7 @@ import { apiFetch } from './client';
 import type { PolicyActionType, PolicyApp } from './policies';
 
 export type ProvisioningTaskStatus =
-  | 'PENDING'
-  | 'RUNNING'
-  | 'DONE'
-  | 'FAILED_RETRYING'
-  | 'DEAD'
-  | 'CANCELLED';
+  'PENDING' | 'RUNNING' | 'DONE' | 'FAILED_RETRYING' | 'DEAD' | 'CANCELLED';
 
 export interface ProvisioningTaskDto {
   id: number;
