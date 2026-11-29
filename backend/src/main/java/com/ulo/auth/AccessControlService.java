@@ -44,4 +44,16 @@ public class AccessControlService {
         );
         return !managerIds.isEmpty() && principal.id().equals(managerIds.get(0));
     }
+
+    public boolean canAccessEmployee(UserPrincipal principal, Long employeeManagerId) {
+        if (principal == null) {
+            return false;
+        }
+        if (principal.role() == Role.HR_ADMIN) {
+            return true;
+        }
+        return principal.role() == Role.MANAGER
+                && employeeManagerId != null
+                && principal.id().equals(employeeManagerId);
+    }
 }

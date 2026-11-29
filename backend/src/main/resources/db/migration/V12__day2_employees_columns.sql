@@ -1,0 +1,5 @@
+ALTER TABLE employees ADD COLUMN github_username VARCHAR(100) NULL;
+ALTER TABLE employees ADD COLUMN discord_id VARCHAR(100) NULL;
+ALTER TABLE employees ADD COLUMN location VARCHAR(150) NULL;
+ALTER TABLE employees ADD COLUMN expiry_date DATE NULL;
+ALTER TABLE employees ADD COLUMN plan_version BIGINT NOT NULL DEFAULT 0;

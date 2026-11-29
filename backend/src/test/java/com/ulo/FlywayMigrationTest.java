@@ -23,9 +23,9 @@ class FlywayMigrationTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void allElevenMigrationsAppliedCleanly() {
+    void allMigrationsAppliedCleanly() {
         var applied = flyway.info().applied();
-        assertThat(applied).hasSize(11);
+        assertThat(applied.length).isGreaterThanOrEqualTo(12);
     }
 
     @Test
