@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ApiError } from '@/api/client';
 import { deleteEmployee, listEmployees, type EmployeeDto } from '@/api/employees';
+import { EmployeeFormDrawer } from '@/components/people/EmployeeFormDrawer';
 import {
   Button,
   ConfirmDialog,
@@ -125,6 +126,20 @@ export function PeoplePage() {
 
   const selectedStatus = selectedEmployee ? mapEmployeeStatus(selectedEmployee.status) : null;
   const canDeleteSelected = selectedEmployee?.status === 'DRAFT';
+
+  const isCreateMode = searchParams.get('new') === '1';
+  const editIdParam = searchParams.get('edit');
+  const editingEmployee = editIdParam
+    ? (employees.find((e) => String(e.id) === editIdParam) ?? selectedEmployee)
+    : null;
+  const formOpen = isCreateMode || Boolean(editingEmployee);
+
+  const closeFormDrawer = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('new');
+    next.delete('edit');
+    setSearchParams(next);
+  };
 
   return (
     <div className="space-y-5">
@@ -402,6 +417,18 @@ export function PeoplePage() {
         confirmLabel="Delete employee"
         variant="danger"
         isLoading={deleteMutation.isPending}
+      />
+
+      {/* Employee Create / Edit Form Drawer */}
+      <EmployeeFormDrawer
+        open={formOpen}
+        employee={editingEmployee}
+        onClose={closeFormDrawer}
+        onSaved={(saved) => {
+          if (selectedEmployee && selectedEmployee.id === saved.id) {
+            setSelectedEmployee(saved);
+          }
+        }}
       />
     </div>
   );
