@@ -129,4 +129,54 @@ describe('PoliciesPage', () => {
     expect(screen.queryByRole('button', { name: /New policy/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit Eng Joiner Policy/i })).not.toBeInTheDocument();
   });
+
+  it('runs read-only dry-run simulation via POST /api/v1/policies/simulate and validates inputs', async () => {
+    const user = userEvent.setup();
+    let simulateCalls = 0;
+
+    server.use(
+      http.get(`${API_BASE}/api/v1/policies`, () => HttpResponse.json([SAMPLE_POLICY])),
+      http.post(`${API_BASE}/api/v1/policies/simulate`, async ({ request }) => {
+        simulateCalls += 1;
+        const body = (await request.json()) as { trigger: string; employee: { department: string } };
+        expect(body.trigger).toBe('JOINER');
+        expect(body.employee.department).toBe('Engineering');
+        return HttpResponse.json({
+          matchedPolicies: [{ id: 1, name: 'Eng Joiner Policy', priority: 1 }],
+          unmatchedPolicies: [{ id: 2, name: 'Finance Rule', reason: 'Department mismatch' }],
+          actions: [
+            {
+              app: 'GITHUB',
+              type: 'ADD_TO_TEAM',
+              params: { teamSlug: 'eng-core' },
+              sourcePolicyIds: [1],
+            },
+          ],
+          requiresApproval: true,
+          defaultExpiryDays: 90,
+          warnings: [],
+        });
+      }),
+    );
+
+    renderPolicies();
+
+    await user.click(await screen.findByRole('tab', { name: /Dry-run simulation/i }));
+    expect(screen.getByText(/Read-only simulation/i)).toBeInTheDocument();
+
+    // Validation before API call
+    await user.click(screen.getByRole('button', { name: /Run dry-run simulation/i }));
+    expect(await screen.findByText('Department is required')).toBeInTheDocument();
+    expect(simulateCalls).toBe(0);
+
+    await user.type(screen.getByLabelText('Department'), 'Engineering');
+    await user.type(screen.getByLabelText('Job role'), 'Backend Engineer');
+    await user.type(screen.getByLabelText('Location'), 'Remote');
+    await user.click(screen.getByRole('button', { name: /Run dry-run simulation/i }));
+
+    expect(await screen.findByText('Eng Joiner Policy')).toBeInTheDocument();
+    expect(screen.getByText('ADD_TO_TEAM')).toBeInTheDocument();
+    expect(screen.getByText('Department mismatch')).toBeInTheDocument();
+    expect(simulateCalls).toBe(1);
+  });
 });

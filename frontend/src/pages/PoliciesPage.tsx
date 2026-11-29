@@ -5,7 +5,8 @@ import { AlertCircle, Pencil, Play, Plus, Power, RefreshCw } from 'lucide-react'
 import { ApiError } from '@/api/client';
 import { listPolicies, togglePolicy, type PolicyDto } from '@/api/policies';
 import { PolicyFormDrawer } from '@/components/policies/PolicyFormDrawer';
-import { Button, DataTable, EmptyState, Pill, useToastStore, type DataTableColumn } from '@/components/ui';
+import { PolicySimulationPanel } from '@/components/policies/PolicySimulationPanel';
+import { Button, DataTable, Pill, useToastStore, type DataTableColumn } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -250,10 +251,7 @@ export function PoliciesPage() {
           />
         </>
       ) : (
-        <EmptyState
-          title="Dry-run simulation"
-          description="Policy simulation panel will be wired in Module 8."
-        />
+        <PolicySimulationPanel />
       )}
 
       <PolicyFormDrawer
