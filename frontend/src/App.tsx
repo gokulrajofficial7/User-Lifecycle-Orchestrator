@@ -4,6 +4,7 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { SessionRestorer } from '@/components/auth/SessionRestorer';
 import { AppShell } from '@/components/layout/AppShell';
 import { ToastContainer } from '@/components/ui';
+import { AccessPage } from '@/pages/AccessPage';
 import { ApprovalsPage } from '@/pages/ApprovalsPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { LandingPage } from '@/pages/LandingPage';
@@ -40,15 +41,7 @@ export default function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/people" element={<PeoplePage />} />
             <Route path="/approvals" element={<ApprovalsPage />} />
-            <Route
-              path="/access"
-              element={
-                <PlaceholderPage
-                  title="Access Grants"
-                  description="Active entitlements across GitHub, Discord, Email, and Slack."
-                />
-              }
-            />
+            <Route path="/access" element={<AccessPage />} />
             <Route
               path="/workflows"
               element={
