@@ -80,7 +80,10 @@ export function LandingPage() {
       {/* Hero Section */}
       <main>
         <section className="relative overflow-hidden border-b border-border-light bg-canvas">
-          <div className="dot-grid-masked pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div
+            className="dot-grid-masked pointer-events-none absolute inset-0"
+            aria-hidden="true"
+          />
           <div className="relative mx-auto max-w-[1200px] px-6 py-16 md:py-20">
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
               <div className="lg:col-span-6">

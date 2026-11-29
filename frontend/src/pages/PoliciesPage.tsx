@@ -174,7 +174,11 @@ export function PoliciesPage() {
       </div>
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Policy views" className="flex gap-4 border-b border-border-light">
+      <div
+        role="tablist"
+        aria-label="Policy views"
+        className="flex gap-4 border-b border-border-light"
+      >
         <button
           type="button"
           role="tab"

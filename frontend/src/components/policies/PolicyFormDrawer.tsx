@@ -221,12 +221,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
       }
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onClose}
-            disabled={saveMutation.isPending}
-          >
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saveMutation.isPending}>
             Cancel
           </Button>
           <Button
@@ -495,7 +490,9 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                 value={act.app}
                 onChange={(e) =>
                   setActions((prev) =>
-                    prev.map((a, i) => (i === idx ? { ...a, app: e.target.value as PolicyApp } : a)),
+                    prev.map((a, i) =>
+                      i === idx ? { ...a, app: e.target.value as PolicyApp } : a,
+                    ),
                   )
                 }
                 className="col-span-3 h-8 rounded-sm border border-border-medium bg-surface px-1.5 text-[11px]"

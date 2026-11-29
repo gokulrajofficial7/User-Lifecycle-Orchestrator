@@ -119,15 +119,15 @@ describe('PoliciesPage', () => {
       role: 'MANAGER',
     });
 
-    server.use(
-      http.get(`${API_BASE}/api/v1/policies`, () => HttpResponse.json([SAMPLE_POLICY])),
-    );
+    server.use(http.get(`${API_BASE}/api/v1/policies`, () => HttpResponse.json([SAMPLE_POLICY])));
 
     renderPolicies();
 
     expect(await screen.findByText('Eng Joiner Policy')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /New policy/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Edit Eng Joiner Policy/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Edit Eng Joiner Policy/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('runs read-only dry-run simulation via POST /api/v1/policies/simulate and validates inputs', async () => {
@@ -138,7 +138,10 @@ describe('PoliciesPage', () => {
       http.get(`${API_BASE}/api/v1/policies`, () => HttpResponse.json([SAMPLE_POLICY])),
       http.post(`${API_BASE}/api/v1/policies/simulate`, async ({ request }) => {
         simulateCalls += 1;
-        const body = (await request.json()) as { trigger: string; employee: { department: string } };
+        const body = (await request.json()) as {
+          trigger: string;
+          employee: { department: string };
+        };
         expect(body.trigger).toBe('JOINER');
         expect(body.employee.department).toBe('Engineering');
         return HttpResponse.json({

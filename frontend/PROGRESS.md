@@ -27,3 +27,45 @@
 - **Auth Integration**: Real `POST /api/v1/auth/login` and `GET /api/v1/auth/me` via `src/api/auth.ts` (`AuthApiError` with RFC 7807 `401`, `429`, `400` field errors, and network error handling; no mock fallback).
 - **Session Restoration**: `SessionRestorer` restores `sessionStorage` JWT on reload via `GET /api/v1/auth/me` and clears invalid/expired tokens on `401`.
 - **Verification**: `npm run test` (31/31), `npm run typecheck`, `npm run lint` (0 warnings), `npm run format`, `npm run build` all passing.
+
+
+# Frontend Day 2 Progress
+
+## Module 1 — Design Reference Audit (`feature/day2-design-reference-audit`)
+- **Status**: DONE (`43ba771`)
+- **Files**: `docs/DESIGN_REFERENCE_SPEC.md`, `frontend/src/components/brand/OrchestratorLogo.tsx`, `frontend/public/favicon.svg`, `frontend/src/lib/employeeStatus.ts`.
+- **Verification**: `npm run test` (31/31), `npm run typecheck`, `npm run lint` passed.
+
+## Module 2 — Public Landing Page (`feature/day2-landing-page`)
+- **Status**: DONE (`3760f0f`)
+- **Files**: `frontend/src/components/brand/OrchestratorNetworkDiagram.tsx`, `frontend/src/pages/LandingPage.tsx`, `frontend/src/pages/__tests__/LandingPage.test.tsx`, `frontend/src/App.tsx`.
+- **Verification**: `npm run test` (32/32), `npm run typecheck`, `npm run lint` passed.
+
+## Module 3–5 — Login Refinement, App Shell & Dashboard (`feature/day2-dashboard`)
+- **Status**: DONE (`5aafec3`)
+- **Files**: `frontend/src/api/client.ts`, `frontend/src/api/employees.ts`, `frontend/src/api/users.ts`, `frontend/src/api/policies.ts`, `frontend/src/pages/LoginPage.tsx`, `frontend/src/components/layout/{navigation.ts,Sidebar.tsx,Topbar.tsx,AppShell.tsx}`, `frontend/src/pages/DashboardPage.tsx`, `frontend/src/pages/__tests__/DashboardPage.test.tsx`.
+- **Verification**: `npm run test` (34/34), `npm run typecheck`, `npm run lint` passed.
+
+## Module 6 — People Directory (`feature/day2-people-directory`)
+- **Status**: DONE (`0356ae3`)
+- **Files**: `frontend/src/pages/PeoplePage.tsx`, `frontend/src/App.tsx`.
+- **Verification**: `npm run typecheck`, `npm run lint` passed.
+
+## Module 6b — Employee Forms (`feature/day2-employee-forms`)
+- **Status**: DONE (`dcc10a2`)
+- **Files**: `frontend/src/components/people/EmployeeFormDrawer.tsx`, `frontend/src/pages/PeoplePage.tsx`, `frontend/src/pages/__tests__/PeoplePage.test.tsx`.
+- **Verification**: `npm run test` (37/37), `npm run typecheck`, `npm run lint` passed.
+
+## Module 7 — Policy Management (`feature/day2-policy-management`)
+- **Status**: DONE (`c348545`)
+- **Files**: `frontend/src/components/policies/PolicyFormDrawer.tsx`, `frontend/src/pages/PoliciesPage.tsx`, `frontend/src/pages/__tests__/PoliciesPage.test.tsx`, `frontend/src/App.tsx`.
+- **Verification**: `npm run test` (40/40), `npm run typecheck`, `npm run lint` passed.
+
+## Module 8 — Policy Simulation (`feature/day2-policy-simulation`)
+- **Status**: DONE (`ba8d846`)
+- **Files**: `frontend/src/components/policies/PolicySimulationPanel.tsx`, `frontend/src/pages/PoliciesPage.tsx`, `frontend/src/pages/__tests__/PoliciesPage.test.tsx`.
+- **Verification**: `npm run test` (41/41), `npm run typecheck`, `npm run lint` passed.
+
+## Module 9 & Visual QA (`feature/day2-visual-qa`)
+- **Visual QA (1440px / 820px)**: NOT PERFORMED (no browser/screenshot tooling available in this environment).
+- **Workflow Builder (`05-workflow-builder.png`)**: Documented in `docs/DESIGN_REFERENCE_SPEC.md`; preserved for Day 3 (no workflow execution or persistence implemented).

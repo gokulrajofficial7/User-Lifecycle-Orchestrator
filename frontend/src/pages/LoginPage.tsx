@@ -259,9 +259,7 @@ export function LoginPage() {
           </form>
 
           <div className="space-y-1.5 border-t border-border-light pt-4 text-[12px] leading-[18px] text-secondary-text">
-            <p>
-              Employees don&apos;t sign in here. Access is for HR admins and managers.
-            </p>
+            <p>Employees don&apos;t sign in here. Access is for HR admins and managers.</p>
             <p>Your session ends when you close this tab.</p>
           </div>
         </div>

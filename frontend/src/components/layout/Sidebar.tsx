@@ -115,11 +115,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       {/* Tablet/Mobile slide-over sidebar */}
       {open && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-ink/30"
-            onClick={onClose}
-            aria-hidden="true"
-          />
+          <div className="fixed inset-0 bg-ink/30" onClick={onClose} aria-hidden="true" />
           <div className="relative z-10">{sidebarContent}</div>
         </div>
       )}

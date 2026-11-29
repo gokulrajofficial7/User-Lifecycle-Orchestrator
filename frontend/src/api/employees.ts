@@ -51,7 +51,9 @@ export interface ListEmployeesParams {
   employmentType?: string;
 }
 
-export function listEmployees(params: ListEmployeesParams = {}): Promise<PagedResponse<EmployeeDto>> {
+export function listEmployees(
+  params: ListEmployeesParams = {},
+): Promise<PagedResponse<EmployeeDto>> {
   const qs = new URLSearchParams();
   qs.set('page', String(params.page ?? 0));
   qs.set('size', String(params.size ?? 20));
