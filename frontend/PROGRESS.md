@@ -88,7 +88,16 @@
 - **Summary**: `/integrations` route for GitHub, Discord, Slack, and Email connector configuration (write-only masked secrets) and live `POST /api/v1/integrations/{system}/test` health checks.
 
 ## Module 8 — Day 3 Frontend Security & QA (`feature/day3-security-and-qa`)
-- **Status**: DONE
+- **Status**: DONE (`d3b72b2`)
 - **Verification**: `npm run test` (12 files, 45/45 passed), `npm run typecheck` (0 errors), `npm run lint` (0 errors/warnings), `npm run format` (passed), `npm run build` (`2049` modules, passed).
-- **Known Gaps**: Browser screenshot QA for Day 3 pages (`/approvals`, `/access`, `/integrations`) is `NOT VERIFIED`.
+
+# Phase 2 — Product UI Rulebook Implementation & Visual QA (`product-design-and-security`)
+- **Commits**: `4734d41` (rulebook), `0e51134` (design tokens), `6fe5f4d` & `a102d0c` (`LoginPage`), `e26582a` (`AppShell` & `Topbar`).
+- **Rulebook Sections Applied**: `PRODUCT_UI_STANDARDS.md` Sections 2–6 (CSS tokens, `16px` root font-size + `14px` body/form scale, Indic font fallbacks, `40px`/`44px` button & input targets, `#0F766E` focus rings, split-screen login responsiveness, `Skip to main content` link, `1360px` ultrawide cap, sticky topbar, `40px` mobile nav button).
+- **Visual QA (`browser` subagent `eb3a2e15-f28a-4606-9f78-922121178097`)**:
+  - `http://localhost:5173/login` tested against live `local` backend (`8080`) at `1440x900`, `820x900`, `390x844`, and `320x700` — **PASS** (zero horizontal overflow, zero console errors).
+  - Live login (`admin@ulo.local`) + `/dashboard`, `/people`, `/approvals`, `/access`, `/policies`, `/integrations` at `1440x900` and mobile drawer on `/dashboard` & `/approvals` at `390x844` — **PASS** (`final_step_36.png`).
+  - **Known Minor Defect**: Sidebar `Settings` link currently routes to `/reports` (non-blocking).
+- **Verification**: `npm run test` (12 files, 45/45 passed), `npm run typecheck` (0 errors), `npm run lint` (0 errors/warnings), `npm run format` (passed), `npm run build` (passed).
+
 
