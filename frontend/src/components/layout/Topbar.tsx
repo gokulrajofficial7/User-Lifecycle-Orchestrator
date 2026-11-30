@@ -18,14 +18,14 @@ export function Topbar({ onOpenSidebar }: TopbarProps) {
   const breadcrumb = getRouteBreadcrumb(pathname);
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-light bg-surface px-4 sm:px-6">
+    <header className="sticky top-0 z-[20] flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border-light bg-surface px-4 sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         {onOpenSidebar && (
           <button
             type="button"
             onClick={onOpenSidebar}
             aria-label="Open navigation"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-border-light bg-surface text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-border-light bg-surface text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal lg:hidden"
           >
             <Menu className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -58,7 +58,7 @@ export function Topbar({ onOpenSidebar }: TopbarProps) {
           type="button"
           aria-label="Notifications"
           title="No unread notifications"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
         >
           <Bell className="h-4 w-4" aria-hidden="true" />
         </button>
