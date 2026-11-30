@@ -153,3 +153,22 @@
   - Live MySQL 8 Testcontainers (`MySqlFlywayContainerIT`): skipped (Docker Desktop daemon unavailable).
   - Day 3 UI browser screenshot QA (`/approvals`, `/access`, `/integrations`): `NOT VERIFIED`.
 
+# Product Design System, Responsive UI & Security Hardening (`product-design-and-security`)
+
+## Phase 1 & Phase 2 — UI Rulebook, Tokens, Responsive UI & Visual QA
+- **Status**: DONE (`4734d41`, `0e51134`, `6fe5f4d`, `e26582a`, `a102d0c`, `ba985b1`)
+- **Deliverables**: `docs/UI_RESEARCH_SOURCES.md`, `docs/PRODUCT_UI_STANDARDS.md`, `frontend/src/index.css`, `frontend/tailwind.config.ts`, `Button.tsx`, `LoginPage.tsx`, `AppShell.tsx`, `Topbar.tsx`.
+- **Visual QA**: Verified via `browser` subagent `eb3a2e15-f28a-4606-9f78-922121178097` on `/login` (`1440x900`, `820x900`, `390x844`, `320x700`), live login, and `/dashboard`, `/people`, `/approvals`, `/access`, `/policies`, `/integrations` (`1440x900` + `390x844` mobile drawer) with zero horizontal overflow or console errors (`final_step_36.png`).
+
+## Phase 3 & Phase 4 — Security Inventory & Baseline Plan
+- **Status**: DONE (`53c91fe`, `6f0c81b`)
+- **Deliverables**: `docs/SECURITY_INVENTORY.md` (read-only audit), `docs/SECURITY_BASELINE.md` (OWASP Top 10:2025, ASVS reference, DPDP Act 2023).
+
+## Phase 5 — Security Implementation & Final Verification
+- **Status**: DONE (`bbfeed0`, `f2a0d8f`, `b7958c0`, `dcf659a`, `fcd1ddd`, plus `feature/security-tests`)
+- **Deliverables**: `TokenRevocationService.java`, `JwtService.java` (`aud`/`jti`), `AuthController.java` (`/logout`), `UrlSafetyValidator.java` (SSRF), `SecurityConfig.java` (prod Swagger/H2 gating, `CSP`, `Referrer-Policy`, CORS allowlist), `ApiRateLimiter.java`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `docker-compose.yml` (`127.0.0.1`), `SecurityHardeningTest.java`, `docs/SECURITY_IMPLEMENTATION.md`, `docs/SECURITY_TEST_MATRIX.md`.
+- **Verification**:
+  - Backend: `./mvnw.cmd clean verify` -> `BUILD SUCCESS`, **54/54** Surefire passed; Failsafe `MySqlFlywayContainerIT` **1 skipped** (Docker Desktop daemon unavailable).
+  - Known Gaps: `npm audit` has 15 major-upgrade advisories (2 critical dev-only `tinypool`, 2 high `zod`, 11 moderate); live MySQL container & live external connectors remain blocked without Docker Desktop & provider credentials.
+
+
