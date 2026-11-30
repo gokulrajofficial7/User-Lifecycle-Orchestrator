@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { LogOut, Settings, X } from 'lucide-react';
+import { LogOut, X } from 'lucide-react';
 import { OrchestratorLogo } from '@/components/brand/OrchestratorLogo';
 import { cn } from '@/lib/cn';
 import { getInitials } from '@/lib/employeeStatus';
@@ -69,16 +69,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         ))}
       </nav>
 
-      <div className="space-y-2 border-t border-border-light p-3">
-        <NavLink
-          to="/reports"
-          onClick={onClose}
-          className="flex items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-[13px] font-medium text-secondary-text transition-colors hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-        >
-          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Settings</span>
-        </NavLink>
-
+      <div className="border-t border-border-light p-3">
         <div className="flex items-center justify-between gap-2 rounded-sm bg-canvas px-2.5 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-status-syncing-bg font-mono text-[11px] font-semibold text-status-syncing-text">

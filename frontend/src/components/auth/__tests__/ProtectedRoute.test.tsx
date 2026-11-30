@@ -79,6 +79,7 @@ describe('ProtectedRoute and AppShell', () => {
     for (const label of expectedRoutes) {
       expect(screen.getByRole('link', { name: label })).toBeInTheDocument();
     }
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
 
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
 
