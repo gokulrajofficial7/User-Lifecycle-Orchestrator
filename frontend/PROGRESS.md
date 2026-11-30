@@ -100,4 +100,13 @@
   - **Known Minor Defect**: Sidebar `Settings` link currently routes to `/reports` (non-blocking).
 - **Verification**: `npm run test` (12 files, 45/45 passed), `npm run typecheck` (0 errors), `npm run lint` (0 errors/warnings), `npm run format` (passed), `npm run build` (passed).
 
+# Final Acceptance Closure (`product-design-and-security`)
+- **Settings Nav Fix (`e725240`)**: Removed unimplemented `Settings` link from `Sidebar.tsx` and added regression assertion in `ProtectedRoute.test.tsx`.
+- **Overflow & Contrast Fix (`79d80f1`)**: Removed `overflow-x: hidden` from `body` in `index.css`; upgraded resting input borders in `LoginPage.tsx` to `border-border-control` (`#64748B`, `4.76:1` WCAG 1.4.11 PASS).
+- **Closure Visual QA & A11y (`browser` subagent `8e4b52b1-3c9b-4ba7-984d-1dbe1a37a242`)**:
+  - Verified `/login` at `360x800`, `375x812`, `414x896`, `430x932`, `480x800`, `768x1024`, `1024x768`, `1366x768`, `1920x1080`, `2560x1440` with `scrolledX: false` and `overflows: []`.
+  - Verified `/audit` and `/workflows` (`1366x768`, `390x844`), `/dashboard` and `/people` (`1920x1080`, `2560x1440`, `768x1024`, `320x700` reflow), `/login` keyboard Tab order, and `Skip to main content` link (`final_step_26.png`).
+  - **Remaining**: Screen reader (NVDA/VoiceOver) manual walkthrough `NOT VERIFIED`; `npm audit --omit=dev` has 3 major-upgrade advisories (`zod@4`, `react-router-dom@7`).
+
+
 
