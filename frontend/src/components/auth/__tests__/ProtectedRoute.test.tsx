@@ -86,4 +86,32 @@ describe('ProtectedRoute and AppShell', () => {
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(useAuthStore.getState().status).toBe('unauthenticated');
   });
+
+  it('renders a single meaningful h1 heading on /audit and /workflows placeholder routes', () => {
+    useAuthStore.getState().setSession('valid-jwt', {
+      id: 1,
+      name: 'Elena Rostova',
+      email: 'elena@ulo.dev',
+      role: 'HR_ADMIN',
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/audit']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Audit Log' })).toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/workflows']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Lifecycle Workflows' }),
+    ).toBeInTheDocument();
+  });
 });

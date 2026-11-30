@@ -7,13 +7,22 @@ export interface EmptyStateProps {
   title: string;
   description?: string;
   action?: React.ReactNode;
+  headingLevel?: 'h1' | 'h2' | 'h3';
   className?: string;
 }
 
 /**
  * Centered empty state for tables, panels, and filtered views.
  */
-export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  headingLevel = 'h3',
+  className,
+}: EmptyStateProps) {
+  const HeadingTag = headingLevel;
   return (
     <div
       className={cn(
@@ -27,7 +36,7 @@ export function EmptyState({ icon, title, description, action, className }: Empt
       >
         {icon ?? <Inbox className="h-5 w-5" />}
       </div>
-      <h3 className="mt-3 text-[13px] font-semibold text-primary-text">{title}</h3>
+      <HeadingTag className="mt-3 text-[13px] font-semibold text-primary-text">{title}</HeadingTag>
       {description && (
         <p className="mt-1 max-w-sm text-[12px] leading-[18px] text-secondary-text">
           {description}

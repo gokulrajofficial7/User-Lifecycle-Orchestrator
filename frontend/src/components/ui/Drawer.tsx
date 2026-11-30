@@ -18,11 +18,13 @@ export interface DrawerProps {
 export function Drawer({ open, onClose, title, subtitle, children, footer }: DrawerProps) {
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
 
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     closeButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -33,7 +35,13 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: Dra
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      const trigger = previousFocusRef.current;
+      if (trigger && typeof trigger.focus === 'function') {
+        requestAnimationFrame(() => trigger.focus());
+      }
+    };
   }, [open, onClose]);
 
   const transition = shouldReduceMotion ? REDUCED_TRANSITION : SPRING_SURFACE;
@@ -75,7 +83,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: Dra
                 type="button"
                 onClick={onClose}
                 aria-label="Close drawer"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

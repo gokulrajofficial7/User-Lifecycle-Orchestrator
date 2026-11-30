@@ -222,14 +222,22 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               id="emp-name"
               type="text"
               disabled={pending}
+              aria-invalid={Boolean(errors.name)}
+              aria-describedby={errors.name ? 'emp-name-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
-                errors.name ? 'border-status-failed-dot' : 'border-border-medium',
+                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                errors.name ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('name')}
             />
             {errors.name && (
-              <p className="text-[11px] text-status-failed-text">{errors.name.message}</p>
+              <p
+                id="emp-name-error"
+                aria-live="polite"
+                className="text-[11px] text-status-failed-text"
+              >
+                {errors.name.message}
+              </p>
             )}
           </div>
 
@@ -241,14 +249,22 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               id="emp-email"
               type="email"
               disabled={pending}
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? 'emp-email-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
-                errors.email ? 'border-status-failed-dot' : 'border-border-medium',
+                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                errors.email ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('email')}
             />
             {errors.email && (
-              <p className="text-[11px] text-status-failed-text">{errors.email.message}</p>
+              <p
+                id="emp-email-error"
+                aria-live="polite"
+                className="text-[11px] text-status-failed-text"
+              >
+                {errors.email.message}
+              </p>
             )}
           </div>
 
@@ -260,14 +276,22 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               id="emp-dept"
               type="text"
               disabled={pending}
+              aria-invalid={Boolean(errors.department)}
+              aria-describedby={errors.department ? 'emp-dept-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
-                errors.department ? 'border-status-failed-dot' : 'border-border-medium',
+                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                errors.department ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('department')}
             />
             {errors.department && (
-              <p className="text-[11px] text-status-failed-text">{errors.department.message}</p>
+              <p
+                id="emp-dept-error"
+                aria-live="polite"
+                className="text-[11px] text-status-failed-text"
+              >
+                {errors.department.message}
+              </p>
             )}
           </div>
 
@@ -279,14 +303,22 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               id="emp-role"
               type="text"
               disabled={pending}
+              aria-invalid={Boolean(errors.jobRole)}
+              aria-describedby={errors.jobRole ? 'emp-role-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
-                errors.jobRole ? 'border-status-failed-dot' : 'border-border-medium',
+                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                errors.jobRole ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('jobRole')}
             />
             {errors.jobRole && (
-              <p className="text-[11px] text-status-failed-text">{errors.jobRole.message}</p>
+              <p
+                id="emp-role-error"
+                aria-live="polite"
+                className="text-[11px] text-status-failed-text"
+              >
+                {errors.jobRole.message}
+              </p>
             )}
           </div>
 
@@ -297,7 +329,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
             <select
               id="emp-type"
               disabled={pending}
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-9 w-full rounded-sm border border-border-control bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
               {...register('employmentType')}
             >
               <option value="FULL_TIME">Full-time</option>
@@ -317,14 +349,22 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               id="emp-location"
               type="text"
               disabled={pending}
+              aria-invalid={Boolean(errors.location)}
+              aria-describedby={errors.location ? 'emp-location-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
-                errors.location ? 'border-status-failed-dot' : 'border-border-medium',
+                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                errors.location ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('location')}
             />
             {errors.location && (
-              <p className="text-[11px] text-status-failed-text">{errors.location.message}</p>
+              <p
+                id="emp-location-error"
+                aria-live="polite"
+                className="text-[11px] text-status-failed-text"
+              >
+                {errors.location.message}
+              </p>
             )}
           </div>
 
