@@ -101,61 +101,66 @@ export function LoginPage() {
   };
 
   return (
-    <div className="grid min-h-screen bg-surface lg:grid-cols-2">
-      {/* Left Hero Panel */}
+    <div className="grid min-h-screen bg-surface lg:grid-cols-12">
+      {/* Left Hero Panel (Desktop) & Compact Top Brand Header (Mobile/Tablet) */}
       <section
         aria-label="Platform overview"
-        className="relative hidden flex-col justify-between overflow-hidden border-r border-border-light bg-canvas p-12 lg:flex"
+        className="relative flex flex-col justify-between overflow-hidden border-b border-border-light bg-canvas px-6 py-7 sm:px-10 sm:py-9 lg:col-span-6 lg:border-b-0 lg:border-r lg:px-14 lg:py-12 xl:col-span-7"
       >
         <div aria-hidden="true" className="dot-grid-masked pointer-events-none absolute inset-0" />
 
-        <div className="relative z-10">
+        <div className="relative z-10 mx-auto w-full max-w-[540px]">
           <Link
             to="/"
-            className="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            className="inline-flex min-h-[24px] items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal focus-visible:ring-offset-2"
           >
             <OrchestratorLogo size={28} />
           </Link>
         </div>
 
-        <div className="relative z-10 max-w-lg space-y-6">
-          <h1 className="font-serif text-[48px] font-normal leading-[1.06] tracking-[-0.02em] text-primary-text">
+        <div className="relative z-10 mx-auto my-6 w-full max-w-[540px] space-y-4 lg:my-8 lg:space-y-6">
+          <h1 className="font-serif text-[34px] font-normal leading-[1.08] tracking-[-0.02em] text-primary-text sm:text-[44px] lg:text-[52px]">
             Every identity. Accounted for.
           </h1>
-          <p className="text-[14px] leading-[22px] text-secondary-text">
+          <p className="max-w-[48ch] text-[14px] leading-[22px] text-text-soft sm:text-[15px] lg:text-[16px] lg:leading-[25px]">
             Orchestrator turns HR changes into access changes. Joiners are provisioned, movers are
             re-scoped, leavers are revoked, and every step is written to a tamper-evident audit log.
           </p>
-          <OrchestratorNetworkDiagram compact showSubtitles={false} className="my-2" />
+          <div className="hidden pt-2 lg:block">
+            <OrchestratorNetworkDiagram compact showSubtitles={false} className="my-2 max-w-[440px]" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1 lg:hidden">
+            {['GitHub', 'Discord', 'Email', 'Slack'].map((system) => (
+              <span
+                key={system}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border-light bg-surface px-2.5 py-1 text-xs font-medium text-text-soft"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-accent-teal" aria-hidden="true" />
+                {system}
+              </span>
+            ))}
+          </div>
         </div>
 
-        <p className="relative z-10 text-[12px] text-secondary-text">
+        <p className="relative z-10 mx-auto hidden w-full max-w-[540px] text-[13px] text-secondary-text lg:block">
           Every access decision is recorded in a hash-chained audit log.
         </p>
       </section>
 
       {/* Right Sign-In Form Panel */}
-      <main className="flex items-center justify-center bg-surface px-6 py-12">
-        <div className="w-full max-w-[360px] space-y-6">
+      <main className="flex items-center justify-center bg-surface px-5 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-12 lg:col-span-6 lg:px-12 xl:col-span-5">
+        <div className="w-full max-w-[400px] space-y-6">
           <div className="space-y-1.5">
-            <div className="mb-5 lg:hidden">
-              <Link
-                to="/"
-                className="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-              >
-                <OrchestratorLogo size={26} />
-              </Link>
-            </div>
-            <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-primary-text">
+            <h2 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.02em] text-primary-text sm:text-[24px]">
               Sign in
             </h2>
-            <p className="text-[13px] text-secondary-text">Use your work email to continue.</p>
+            <p className="text-sm text-text-soft">Use your work email to continue.</p>
           </div>
 
           {serverError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-3.5 py-2.5 text-[12px] leading-[18px] text-status-failed-text"
+              className="flex items-start gap-2.5 rounded-sm border border-status-failed-dot/40 bg-status-failed-bg px-3.5 py-3 text-[13px] leading-[19px] text-status-failed-text"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{serverError}</span>
@@ -166,7 +171,7 @@ export function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="login-email"
-                className="block text-[12px] font-medium text-primary-text"
+                className="block text-[13px] font-medium text-primary-text"
               >
                 Work email
               </label>
@@ -179,15 +184,15 @@ export function LoginPage() {
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? 'login-email-error' : undefined}
                 className={cn(
-                  'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text placeholder:text-secondary-text',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-syncing-text',
+                  'h-11 w-full rounded-sm border bg-surface px-3.5 text-sm text-primary-text placeholder:text-secondary-text',
+                  'hover:border-border-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                   'disabled:cursor-not-allowed disabled:opacity-50',
                   errors.email ? 'border-status-failed-dot' : 'border-border-medium',
                 )}
                 {...register('email')}
               />
               {errors.email && (
-                <p id="login-email-error" className="text-[12px] text-status-failed-text">
+                <p id="login-email-error" role="alert" className="text-xs text-status-failed-text">
                   {errors.email.message}
                 </p>
               )}
@@ -196,7 +201,7 @@ export function LoginPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="login-password"
-                className="block text-[12px] font-medium text-primary-text"
+                className="block text-[13px] font-medium text-primary-text"
               >
                 Password
               </label>
@@ -210,8 +215,8 @@ export function LoginPage() {
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? 'login-password-error' : undefined}
                   className={cn(
-                    'h-9 w-full rounded-sm border bg-surface pl-3 pr-9 text-[13px] text-primary-text placeholder:text-secondary-text',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-status-syncing-text',
+                    'h-11 w-full rounded-sm border bg-surface pl-3.5 pr-11 text-sm text-primary-text placeholder:text-secondary-text',
+                    'hover:border-border-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                     'disabled:cursor-not-allowed disabled:opacity-50',
                     errors.password ? 'border-status-failed-dot' : 'border-border-medium',
                   )}
@@ -221,7 +226,7 @@ export function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1 text-secondary-text hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-sm text-secondary-text hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -231,17 +236,17 @@ export function LoginPage() {
                 </button>
               </div>
               {errors.password && (
-                <p id="login-password-error" className="text-[12px] text-status-failed-text">
+                <p id="login-password-error" role="alert" className="text-xs text-status-failed-text">
                   {errors.password.message}
                 </p>
               )}
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-[12px] text-primary-text">
+            <label className="flex min-h-[24px] cursor-pointer items-center gap-2.5 py-1 text-[13px] text-primary-text">
               <input
                 type="checkbox"
                 disabled={isSubmitting}
-                className="h-3.5 w-3.5 rounded border-border-medium accent-status-syncing-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                className="h-4 w-4 rounded border-border-control accent-accent-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal focus-visible:ring-offset-2"
                 {...register('rememberEmail')}
               />
               <span>Remember my email</span>
@@ -258,7 +263,7 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <div className="space-y-1.5 border-t border-border-light pt-4 text-[12px] leading-[18px] text-secondary-text">
+          <div className="space-y-1.5 border-t border-border-light pt-4 text-[13px] leading-[19px] text-secondary-text">
             <p>Employees don&apos;t sign in here. Access is for HR admins and managers.</p>
             <p>Your session ends when you close this tab.</p>
           </div>
