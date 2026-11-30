@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ulo.audit.AuditService;
 import com.ulo.auth.UserPrincipal;
 import com.ulo.common.exception.BadRequestException;
+import com.ulo.common.security.UrlSafetyValidator;
 import com.ulo.connectors.ConnectorRouter;
 import com.ulo.connectors.ConnectorTestResult;
 import com.ulo.connectors.SystemConnector;
@@ -75,7 +76,7 @@ public class IntegrationService {
         });
 
         cfg.setEnabled(request.enabled());
-        cfg.setBaseUrl(request.baseUrl() != null && !request.baseUrl().isBlank() ? request.baseUrl().trim() : null);
+        cfg.setBaseUrl(UrlSafetyValidator.validateExternalBaseUrl(request.baseUrl()));
         if (request.nonSecretSettings() != null) {
             try {
                 cfg.setConfigJson(objectMapper.writeValueAsString(request.nonSecretSettings()));
