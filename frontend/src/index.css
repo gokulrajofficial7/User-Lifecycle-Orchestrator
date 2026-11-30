@@ -35,8 +35,16 @@
 @layer base {
   html {
     font-family:
-      'Geist Sans', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu',
-      'Noto Sans Malayalam', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+      'Geist Sans',
+      'Noto Sans',
+      'Noto Sans Devanagari',
+      'Noto Sans Tamil',
+      'Noto Sans Telugu',
+      'Noto Sans Malayalam',
+      'Noto Sans Kannada',
+      system-ui,
+      -apple-system,
+      sans-serif;
     font-size: 16px;
     line-height: 1.5;
     color: var(--color-text-primary);

@@ -127,18 +127,11 @@ export function LoginPage() {
             re-scoped, leavers are revoked, and every step is written to a tamper-evident audit log.
           </p>
           <div className="hidden pt-2 lg:block">
-            <OrchestratorNetworkDiagram compact showSubtitles={false} className="my-2 max-w-[440px]" />
-          </div>
-          <div className="flex flex-wrap items-center gap-2 pt-1 lg:hidden">
-            {['GitHub', 'Discord', 'Email', 'Slack'].map((system) => (
-              <span
-                key={system}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border-light bg-surface px-2.5 py-1 text-xs font-medium text-text-soft"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-accent-teal" aria-hidden="true" />
-                {system}
-              </span>
-            ))}
+            <OrchestratorNetworkDiagram
+              compact
+              showSubtitles={false}
+              className="my-2 max-w-[440px]"
+            />
           </div>
         </div>
 
@@ -192,7 +185,11 @@ export function LoginPage() {
                 {...register('email')}
               />
               {errors.email && (
-                <p id="login-email-error" role="alert" className="text-xs text-status-failed-text">
+                <p
+                  id="login-email-error"
+                  aria-live="polite"
+                  className="text-xs text-status-failed-text"
+                >
                   {errors.email.message}
                 </p>
               )}
@@ -236,7 +233,11 @@ export function LoginPage() {
                 </button>
               </div>
               {errors.password && (
-                <p id="login-password-error" role="alert" className="text-xs text-status-failed-text">
+                <p
+                  id="login-password-error"
+                  aria-live="polite"
+                  className="text-xs text-status-failed-text"
+                >
                   {errors.password.message}
                 </p>
               )}
