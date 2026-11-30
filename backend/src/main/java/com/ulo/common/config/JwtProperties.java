@@ -9,6 +9,7 @@ public class JwtProperties {
 
     private String secret;
     private String issuer = "ulo-backend";
+    private String audience = "ulo-api";
     private long expirationMs = 3600000;
 
     public String getSecret() {
@@ -25,6 +26,14 @@ public class JwtProperties {
 
     public void setIssuer(String issuer) {
         this.issuer = issuer;
+    }
+
+    public String getAudience() {
+        return audience;
+    }
+
+    public void setAudience(String audience) {
+        this.audience = audience;
     }
 
     public long getExpirationMs() {

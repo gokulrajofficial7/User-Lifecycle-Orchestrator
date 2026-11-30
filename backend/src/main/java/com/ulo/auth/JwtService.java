@@ -15,6 +15,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -58,8 +59,10 @@ public class JwtService {
         Instant expiry = now.plusMillis(jwtProperties.getExpirationMs());
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(user.getEmail())
                 .issuer(jwtProperties.getIssuer())
+                .audience().add(jwtProperties.getAudience()).and()
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
                 .claim("uid", user.getId())
@@ -73,6 +76,7 @@ public class JwtService {
         return Jwts.parser()
                 .verifyWith(signingKey)
                 .requireIssuer(jwtProperties.getIssuer())
+                .requireAudience(jwtProperties.getAudience())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
