@@ -175,7 +175,10 @@
 - **Status**: DONE (for locally verifiable items)
 - **Fixes**: Removed misrouting `Settings` link in `Sidebar.tsx` + test in `ProtectedRoute.test.tsx`; removed `body { overflow-x: hidden }` masking in `index.css`; upgraded resting input borders in `LoginPage.tsx` to `border-border-control` (`#64748B`, `4.76:1`).
 - **Closure QA**: Browser verified across 10+ viewports (`320px`–`2560px`), `/audit`, `/workflows`, `/dashboard`, `/people`, `/login` Tab order, and `Skip to main content` (`final_step_26.png`).
-- **Blocked / Not Verified**: Live MySQL 8 Testcontainers (`MySqlFlywayContainerIT`) & OWASP ZAP baseline scan `BLOCKED` (Docker Desktop unavailable, ZAP CLI not installed); screen-reader walkthrough `NOT VERIFIED`.
+- **MySQL 8 & Populated Table / Drawer Focus Closure (`feature/mysql-it-and-a11y-verify`)**:
+  - Updated `testcontainers.version` to `1.21.4` (Docker Engine 29.9.3 / API 1.56 compatibility) and `MySqlFlywayContainerIT` to assert `>= 14` migrations; `MySqlFlywayContainerIT` executed and passed (`1/1`, `0` skipped, `V1`–`V14` applied on `mysql:8.0`).
+  - Verified `Drawer` focus restoration on `Escape`, `EmployeeFormDrawer` `aria-invalid`/`aria-describedby`, and populated `DataTable` wrapper-scoped horizontal scrolling at `320x700` & `1440x900` (`final_step_47.png`).
+- **Blocked / Not Verified**: OWASP ZAP baseline scan & live external provider calls `BLOCKED` (ZAP CLI/image not run, live provider credentials unavailable); screen-reader (NVDA/VoiceOver) & axe/Lighthouse CLI `NOT VERIFIED`.
 
 
 

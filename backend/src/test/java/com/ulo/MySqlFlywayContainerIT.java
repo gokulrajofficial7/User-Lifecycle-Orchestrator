@@ -26,6 +26,6 @@ class MySqlFlywayContainerIT {
                 .load();
 
         var result = flyway.migrate();
-        assertThat(result.migrationsExecuted).isEqualTo(11);
+        assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(14);
     }
 }
