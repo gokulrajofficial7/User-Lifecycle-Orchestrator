@@ -180,7 +180,7 @@ export function LoginPage() {
                   'h-11 w-full rounded-sm border bg-surface px-3.5 text-sm text-primary-text placeholder:text-secondary-text',
                   'hover:border-border-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                   'disabled:cursor-not-allowed disabled:opacity-50',
-                  errors.email ? 'border-status-failed-dot' : 'border-border-medium',
+                  errors.email ? 'border-status-failed-dot' : 'border-border-control',
                 )}
                 {...register('email')}
               />
@@ -215,7 +215,7 @@ export function LoginPage() {
                     'h-11 w-full rounded-sm border bg-surface pl-3.5 pr-11 text-sm text-primary-text placeholder:text-secondary-text',
                     'hover:border-border-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                     'disabled:cursor-not-allowed disabled:opacity-50',
-                    errors.password ? 'border-status-failed-dot' : 'border-border-medium',
+                    errors.password ? 'border-status-failed-dot' : 'border-border-control',
                   )}
                   {...register('password')}
                 />
