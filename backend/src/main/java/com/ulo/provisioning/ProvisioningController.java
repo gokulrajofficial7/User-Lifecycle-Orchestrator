@@ -1,6 +1,7 @@
 package com.ulo.provisioning;
 
 import com.ulo.auth.UserPrincipal;
+import com.ulo.common.security.ApiRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,9 +22,11 @@ import java.util.Map;
 public class ProvisioningController {
 
     private final ProvisioningService provisioningService;
+    private final ApiRateLimiter apiRateLimiter;
 
-    public ProvisioningController(ProvisioningService provisioningService) {
+    public ProvisioningController(ProvisioningService provisioningService, ApiRateLimiter apiRateLimiter) {
         this.provisioningService = provisioningService;
+        this.apiRateLimiter = apiRateLimiter;
     }
 
     @GetMapping("/tasks")
@@ -44,6 +47,7 @@ public class ProvisioningController {
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        apiRateLimiter.checkAndConsume("prov-retry:" + principal.id(), 20, 60);
         return provisioningService.retryTask(id, principal);
     }
 

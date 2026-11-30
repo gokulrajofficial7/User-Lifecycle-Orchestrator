@@ -1,6 +1,7 @@
 package com.ulo.approvals;
 
 import com.ulo.auth.UserPrincipal;
+import com.ulo.common.security.ApiRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -23,9 +24,11 @@ import java.util.List;
 public class ApprovalController {
 
     private final ApprovalService approvalService;
+    private final ApiRateLimiter apiRateLimiter;
 
-    public ApprovalController(ApprovalService approvalService) {
+    public ApprovalController(ApprovalService approvalService, ApiRateLimiter apiRateLimiter) {
         this.approvalService = approvalService;
+        this.apiRateLimiter = apiRateLimiter;
     }
 
     @GetMapping
@@ -53,6 +56,7 @@ public class ApprovalController {
             @Valid @RequestBody(required = false) ApprovalDecisionRequest request,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        apiRateLimiter.checkAndConsume("approval-decision:" + principal.id(), 30, 60);
         return approvalService.approve(id, request, principal);
     }
 
@@ -63,6 +67,7 @@ public class ApprovalController {
             @Valid @RequestBody(required = false) ApprovalDecisionRequest request,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        apiRateLimiter.checkAndConsume("approval-decision:" + principal.id(), 30, 60);
         return approvalService.reject(id, request, principal);
     }
 
@@ -73,6 +78,7 @@ public class ApprovalController {
             @Valid @RequestBody(required = false) ApprovalDecisionRequest request,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        apiRateLimiter.checkAndConsume("approval-decision:" + principal.id(), 30, 60);
         return approvalService.cancel(id, request, principal);
     }
 }

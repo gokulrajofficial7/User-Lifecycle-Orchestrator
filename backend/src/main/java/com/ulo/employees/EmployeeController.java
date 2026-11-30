@@ -5,6 +5,7 @@ import com.ulo.approvals.LifecycleTriggerRequest;
 import com.ulo.approvals.LifecycleTriggerResponse;
 import com.ulo.auth.UserPrincipal;
 import com.ulo.common.dto.PagedResponse;
+import com.ulo.common.security.ApiRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -33,10 +34,14 @@ public class EmployeeController {
 
     private final EmployeeService employeeService;
     private final ApprovalService approvalService;
+    private final ApiRateLimiter apiRateLimiter;
 
-    public EmployeeController(EmployeeService employeeService, ApprovalService approvalService) {
+    public EmployeeController(EmployeeService employeeService,
+                              ApprovalService approvalService,
+                              ApiRateLimiter apiRateLimiter) {
         this.employeeService = employeeService;
         this.approvalService = approvalService;
+        this.apiRateLimiter = apiRateLimiter;
     }
 
     @GetMapping
@@ -50,6 +55,9 @@ public class EmployeeController {
             @RequestParam(required = false) EmploymentType employmentType,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        if (search != null && !search.isBlank()) {
+            apiRateLimiter.checkAndConsume("emp-search:" + principal.id(), 60, 60);
+        }
         int clampedSize = Math.min(Math.max(size, 1), 100);
         Pageable pageable = PageRequest.of(Math.max(page, 0), clampedSize, Sort.by(Sort.Direction.DESC, "id"));
         return employeeService.listEmployees(search, status, department, employmentType, pageable, principal);
@@ -101,6 +109,7 @@ public class EmployeeController {
             @Valid @RequestBody LifecycleTriggerRequest request,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        apiRateLimiter.checkAndConsume("emp-trigger:" + principal.id(), 20, 60);
         return approvalService.triggerLifecycle(id, request.trigger(), principal);
     }
 }
