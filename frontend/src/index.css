@@ -2,22 +2,60 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-ink: #0f172a;
+  --color-surface: #ffffff;
+  --color-canvas: #f8fafc;
+  --color-surface-sunken: #f1f5f9;
+  --color-border-light: #e2e8f0;
+  --color-border-medium: #cbd5e1;
+  --color-border-control: #64748b;
+  --color-text-primary: #0f172a;
+  --color-text-soft: #475569;
+  --color-text-secondary: #64748b;
+  --color-accent-teal: #0f766e;
+  --color-accent-teal-glow: #14b8a6;
+  --color-accent-teal-soft: #ccf3ef;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-sidebar: 30;
+  --z-dropdown: 40;
+  --z-tooltip: 45;
+  --z-drawer: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+  --z-critical: 80;
+}
+
 @layer base {
   html {
-    font-family: 'Geist Sans', system-ui, sans-serif;
-    font-size: 13px;
-    line-height: 20px;
-    color: #0f172a;
-    background-color: #f8fafc;
+    font-family:
+      'Geist Sans', 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu',
+      'Noto Sans Malayalam', 'Noto Sans Kannada', system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--color-text-primary);
+    background-color: var(--color-canvas);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
+  body {
+    font-size: 14px;
+    line-height: 20px;
+    overflow-x: hidden;
+  }
+
   *,
   *::before,
   *::after {
-    border-color: #e2e8f0;
+    border-color: var(--color-border-light);
   }
 
   .tabular-nums {

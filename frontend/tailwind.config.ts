@@ -9,9 +9,12 @@ export default {
         canvas: '#F8FAFC',
         'border-light': '#E2E8F0',
         'border-medium': '#CBD5E1',
+        'border-control': '#64748B',
         'primary-text': '#0F172A',
+        'text-soft': '#475569',
         'secondary-text': '#64748B',
         accent: '#0F172A',
+        'accent-teal': '#0F766E',
         status: {
           'provisioned-text': '#15803D',
           'provisioned-bg': '#DCFCE7',

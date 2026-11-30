@@ -25,9 +25,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-[12px] gap-1.5 rounded-sm',
-  md: 'h-8 px-3 text-[13px] gap-2 rounded-sm',
-  lg: 'h-9 px-4 text-[13px] gap-2 rounded-sm',
+  sm: 'h-8 px-3 text-[13px] gap-1.5 rounded-sm',
+  md: 'h-10 px-4 text-sm gap-2 rounded-sm',
+  lg: 'h-11 px-5 text-sm gap-2 rounded-sm',
 };
 
 /**
@@ -59,7 +59,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={isLoading || undefined}
         className={cn(
           'inline-flex items-center justify-center font-medium transition-colors duration-150',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
           'select-none whitespace-nowrap disabled:pointer-events-none',
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],
