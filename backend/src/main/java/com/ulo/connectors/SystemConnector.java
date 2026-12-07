@@ -18,4 +18,8 @@ public interface SystemConnector {
     ConnectorTestResult testConnection(IntegrationConfig config);
 
     ConnectorOutcome execute(ProvisioningTask task, Employee employee, IntegrationConfig config);
+
+    default boolean verifyEntitlementAbsent(ProvisioningTask task, Employee employee, IntegrationConfig config) {
+        return true;
+    }
 }

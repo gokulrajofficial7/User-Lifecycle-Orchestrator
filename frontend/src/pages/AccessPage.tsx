@@ -1,8 +1,17 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Ban, Play, RefreshCw, RotateCcw } from 'lucide-react';
+import { AlertCircle, Ban, Play, Plus, RefreshCw, RotateCcw, ShieldOff } from 'lucide-react';
 import { ApiError } from '@/api/client';
-import { listAccessGrants, type AccessGrantDto, type AccessGrantStatus } from '@/api/grants';
+import { listEmployees } from '@/api/employees';
+import {
+  getAccessCatalog,
+  grantAccessDirectly,
+  listAccessGrants,
+  revokeAccessGrant,
+  type AccessGrantDto,
+  type AccessGrantStatus,
+} from '@/api/grants';
+import type { PolicyApp } from '@/api/policies';
 import {
   cancelProvisioningTask,
   listProvisioningTasks,
@@ -14,6 +23,7 @@ import {
 import {
   Button,
   DataTable,
+  Drawer,
   Pill,
   useToastStore,
   type DataTableColumn,
@@ -60,10 +70,82 @@ export function AccessPage() {
   const pushToast = useToastStore((s) => s.push);
 
   const [tab, setTab] = useState<'grants' | 'tasks'>('grants');
+  const [grantDrawerOpen, setGrantDrawerOpen] = useState(false);
+  const [grantEmployeeId, setGrantEmployeeId] = useState<string>('');
+  const [grantSystem, setGrantSystem] = useState<PolicyApp>('GITHUB');
+  const [grantEntitlement, setGrantEntitlement] = useState('');
+  const [grantReason, setGrantReason] = useState('');
+  const [revokeTarget, setRevokeTarget] = useState<AccessGrantDto | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
 
   const grantsQuery = useQuery({
     queryKey: ['grants'],
     queryFn: () => listAccessGrants(),
+  });
+
+  const employeesQuery = useQuery({
+    queryKey: ['employees', 'for-grant-select'],
+    queryFn: () => listEmployees({ page: 0, size: 100 }),
+    enabled: grantDrawerOpen,
+  });
+
+  const catalogQuery = useQuery({
+    queryKey: ['grants', 'catalog'],
+    queryFn: getAccessCatalog,
+    enabled: grantDrawerOpen,
+  });
+
+  const directGrantMutation = useMutation({
+    mutationFn: () =>
+      grantAccessDirectly({
+        employeeId: Number(grantEmployeeId),
+        targetSystem: grantSystem,
+        entitlementKey: grantEntitlement.trim(),
+        reason: grantReason.trim(),
+      }),
+    onSuccess: async (res) => {
+      pushToast({
+        variant: 'success',
+        title: res.approvalRequired ? 'Grant awaiting approval' : 'Access grant queued',
+        description: `${res.targetSystem} (${res.entitlementKey}) -> ${res.status}`,
+      });
+      setGrantDrawerOpen(false);
+      setGrantEntitlement('');
+      setGrantReason('');
+      await queryClient.invalidateQueries({ queryKey: ['grants'] });
+      await queryClient.invalidateQueries({ queryKey: ['provisioning'] });
+      await queryClient.invalidateQueries({ queryKey: ['approvals'] });
+    },
+    onError: (err) => {
+      pushToast({
+        variant: 'error',
+        title: 'Direct grant failed',
+        description: err instanceof ApiError ? err.message : 'Unable to grant access.',
+      });
+    },
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: ({ grantId, reason }: { grantId: number; reason: string }) =>
+      revokeAccessGrant(grantId, reason),
+    onSuccess: async (updated) => {
+      pushToast({
+        variant: 'success',
+        title: 'Revocation initiated',
+        description: `${updated.targetSystem} (${updated.entitlementKey}) status: ${updated.revocationStatus ?? 'QUEUED'}`,
+      });
+      setRevokeTarget(null);
+      setRevokeReason('');
+      await queryClient.invalidateQueries({ queryKey: ['grants'] });
+      await queryClient.invalidateQueries({ queryKey: ['provisioning'] });
+    },
+    onError: (err) => {
+      pushToast({
+        variant: 'error',
+        title: 'Revocation failed',
+        description: err instanceof ApiError ? err.message : 'Unable to revoke access.',
+      });
+    },
   });
 
   const tasksQuery = useQuery({
@@ -129,7 +211,7 @@ export function AccessPage() {
       render: (g) => (
         <div>
           <p className="font-medium text-primary-text">{g.employeeName}</p>
-          <p className="text-[11px] text-secondary-text">{g.employeeEmail}</p>
+          <p className="text-[0.8125rem] text-secondary-text">{g.employeeEmail}</p>
         </div>
       ),
     },
@@ -137,7 +219,7 @@ export function AccessPage() {
       key: 'system',
       header: 'System',
       render: (g) => (
-        <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[11px]">
+        <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[0.8125rem]">
           {g.targetSystem}
         </span>
       ),
@@ -160,10 +242,50 @@ export function AccessPage() {
       key: 'grantedAt',
       header: 'Granted',
       render: (g) => (
-        <span className="font-mono text-[11px] tabular-nums text-secondary-text">
+        <span className="font-mono text-[0.8125rem] tabular-nums text-secondary-text">
           {g.grantedAt.slice(0, 19).replace('T', ' ')}
         </span>
       ),
+    },
+    {
+      key: 'revocationStatus',
+      header: 'Revocation',
+      render: (g) => (
+        <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[0.75rem] text-primary-text">
+          {g.revocationStatus ?? 'NONE'}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (g) => {
+        const revStatus = g.revocationStatus ?? 'NONE';
+        const canRevoke =
+          g.status !== 'REVOKED' &&
+          revStatus !== 'REQUESTED' &&
+          revStatus !== 'QUEUED' &&
+          revStatus !== 'EXECUTING';
+        return canRevoke ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={`Revoke access ${g.targetSystem} ${g.entitlementKey}`}
+            onClick={() => {
+              setRevokeTarget(g);
+              setRevokeReason('');
+            }}
+          >
+            <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+            Revoke Access
+          </Button>
+        ) : (
+          <span className="text-[0.75rem] text-secondary-text">
+            {g.status === 'REVOKED' ? 'Revoked' : revStatus}
+          </span>
+        );
+      },
     },
   ];
 
@@ -174,7 +296,7 @@ export function AccessPage() {
       render: (t) => (
         <div>
           <p className="font-medium text-primary-text">{t.employeeName}</p>
-          <p className="font-mono text-[11px] text-secondary-text">
+          <p className="font-mono text-[0.8125rem] text-secondary-text">
             {t.targetSystem} · {t.operation}
           </p>
         </div>
@@ -208,7 +330,7 @@ export function AccessPage() {
       key: 'error',
       header: 'Last error',
       render: (t) => (
-        <span className="block max-w-[220px] truncate text-[11px] text-secondary-text">
+        <span className="block max-w-[220px] truncate text-[0.8125rem] text-secondary-text">
           {t.errorMessage ?? '—'}
         </span>
       ),
@@ -255,25 +377,66 @@ export function AccessPage() {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-primary-text">
+          <h1 className="text-[2rem] font-bold tracking-[-0.02em] text-primary-text">
             Access &amp; Expiry
           </h1>
-          <p className="mt-0.5 text-[12px] text-secondary-text">
+          <p className="mt-0.5 text-[0.8125rem] text-secondary-text">
             Verified system grants and persistent provisioning task execution queue.
           </p>
         </div>
 
-        {isHrAdmin && tab === 'tasks' && (
-          <Button
-            variant="primary"
-            size="sm"
-            isLoading={runDueMutation.isPending}
-            onClick={() => runDueMutation.mutate()}
-          >
-            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-            Run due tasks
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" onClick={() => setGrantDrawerOpen(true)}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Grant Access
           </Button>
-        )}
+          {isHrAdmin && tab === 'tasks' && (
+            <Button
+              variant="secondary"
+              size="sm"
+              isLoading={runDueMutation.isPending}
+              onClick={() => runDueMutation.mutate()}
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              Run due tasks
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-md border border-border-light bg-surface px-4 py-3">
+          <p className="text-[0.75rem] font-medium text-secondary-text">Active Grants</p>
+          <p className="mt-1 text-xl font-bold text-primary-text">
+            {(grantsQuery.data ?? []).filter((g) => g.status === 'ACTIVE').length}
+          </p>
+        </div>
+        <div className="rounded-md border border-border-light bg-surface px-4 py-3">
+          <p className="text-[0.75rem] font-medium text-secondary-text">Pending Revocations</p>
+          <p className="mt-1 text-xl font-bold text-primary-text">
+            {
+              (grantsQuery.data ?? []).filter((g) =>
+                ['REQUESTED', 'QUEUED', 'EXECUTING'].includes(g.revocationStatus ?? ''),
+              ).length
+            }
+          </p>
+        </div>
+        <div className="rounded-md border border-border-light bg-surface px-4 py-3">
+          <p className="text-[0.75rem] font-medium text-secondary-text">Revoked Grants</p>
+          <p className="mt-1 text-xl font-bold text-primary-text">
+            {(grantsQuery.data ?? []).filter((g) => g.status === 'REVOKED').length}
+          </p>
+        </div>
+        <div className="rounded-md border border-border-light bg-surface px-4 py-3">
+          <p className="text-[0.75rem] font-medium text-secondary-text">Failed / Dead Tasks</p>
+          <p className="mt-1 text-xl font-bold text-primary-text">
+            {
+              (tasksQuery.data ?? []).filter(
+                (t) => t.status === 'DEAD' || t.status === 'FAILED_RETRYING',
+              ).length
+            }
+          </p>
+        </div>
       </div>
 
       <div
@@ -287,7 +450,7 @@ export function AccessPage() {
           aria-selected={tab === 'grants'}
           onClick={() => setTab('grants')}
           className={cn(
-            'border-b-2 pb-2.5 text-[13px] font-medium transition-colors',
+            'border-b-2 pb-2.5 text-[0.8125rem] font-medium transition-colors',
             tab === 'grants'
               ? 'border-status-syncing-text text-primary-text'
               : 'border-transparent text-secondary-text hover:text-primary-text',
@@ -301,7 +464,7 @@ export function AccessPage() {
           aria-selected={tab === 'tasks'}
           onClick={() => setTab('tasks')}
           className={cn(
-            'border-b-2 pb-2.5 text-[13px] font-medium transition-colors',
+            'border-b-2 pb-2.5 text-[0.8125rem] font-medium transition-colors',
             tab === 'tasks'
               ? 'border-status-syncing-text text-primary-text'
               : 'border-transparent text-secondary-text hover:text-primary-text',
@@ -314,7 +477,7 @@ export function AccessPage() {
       {hasError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-4 py-3 text-[12px] text-status-failed-text"
+          className="border-status-failed-dot/30 flex flex-wrap items-center justify-between gap-3 rounded-sm border bg-status-failed-bg px-4 py-3 text-[0.8125rem] text-status-failed-text"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -350,6 +513,174 @@ export function AccessPage() {
           emptyDescription="Tasks are queued after lifecycle plans are approved."
         />
       )}
+
+      <Drawer
+        open={grantDrawerOpen}
+        onClose={() => setGrantDrawerOpen(false)}
+        title="Grant Access Directly"
+        subtitle="Creates an outbox provisioning task or approval request per active policy."
+      >
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="direct-grant-emp" className="block text-sm font-semibold text-primary-text">
+              Employee
+            </label>
+            <select
+              id="direct-grant-emp"
+              value={grantEmployeeId}
+              onChange={(e) => setGrantEmployeeId(e.target.value)}
+              className="mt-1.5 h-10 w-full rounded-md border border-border-medium bg-surface px-3 text-sm text-primary-text"
+            >
+              <option value="">Select employee...</option>
+              {(employeesQuery.data?.content ?? []).map((emp) => (
+                <option key={emp.id} value={String(emp.id)}>
+                  {emp.name} ({emp.department})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {(catalogQuery.data?.length ?? 0) > 0 && (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-secondary-text">
+                Catalog Suggestions
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {(catalogQuery.data ?? []).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setGrantSystem(item.targetSystem);
+                      setGrantEntitlement(item.entitlementKey);
+                    }}
+                    className="rounded border border-border-light bg-canvas px-2.5 py-1 text-xs font-medium text-primary-text hover:border-accent-teal"
+                  >
+                    {item.displayName}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="direct-grant-sys" className="block text-sm font-semibold text-primary-text">
+              Target System
+            </label>
+            <select
+              id="direct-grant-sys"
+              value={grantSystem}
+              onChange={(e) => setGrantSystem(e.target.value as PolicyApp)}
+              className="mt-1.5 h-10 w-full rounded-md border border-border-medium bg-surface px-3 text-sm text-primary-text"
+            >
+              <option value="GITHUB">GITHUB</option>
+              <option value="DISCORD">DISCORD</option>
+              <option value="SLACK">SLACK</option>
+              <option value="EMAIL">EMAIL</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="direct-grant-entitlement" className="block text-sm font-semibold text-primary-text">
+              Entitlement / Team / Role
+            </label>
+            <input
+              id="direct-grant-entitlement"
+              type="text"
+              value={grantEntitlement}
+              onChange={(e) => setGrantEntitlement(e.target.value)}
+              placeholder="e.g. eng-core"
+              className="mt-1.5 h-10 w-full rounded-md border border-border-medium bg-surface px-3 text-sm text-primary-text"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="direct-grant-reason" className="block text-sm font-semibold text-primary-text">
+              Business Justification
+            </label>
+            <textarea
+              id="direct-grant-reason"
+              rows={3}
+              value={grantReason}
+              onChange={(e) => setGrantReason(e.target.value)}
+              placeholder="Explain why this access is needed."
+              className="mt-1.5 w-full rounded-md border border-border-medium bg-surface p-2.5 text-sm text-primary-text"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" size="sm" onClick={() => setGrantDrawerOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={directGrantMutation.isPending}
+              disabled={!grantEmployeeId || !grantEntitlement.trim() || !grantReason.trim()}
+              onClick={() => directGrantMutation.mutate()}
+            >
+              Submit Grant
+            </Button>
+          </div>
+        </div>
+      </Drawer>
+
+      <Drawer
+        open={Boolean(revokeTarget)}
+        onClose={() => {
+          setRevokeTarget(null);
+          setRevokeReason('');
+        }}
+        title="Revoke employee access?"
+        subtitle={
+          revokeTarget
+            ? `${revokeTarget.employeeName} · ${revokeTarget.targetSystem} (${revokeTarget.entitlementKey})`
+            : ''
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-secondary-text">
+            This operation will be recorded in the audit log and processed through the transactional outbox.
+          </p>
+          <div>
+            <label htmlFor="revoke-reason-input" className="block text-sm font-semibold text-primary-text">
+              Revocation Reason
+            </label>
+            <textarea
+              id="revoke-reason-input"
+              rows={3}
+              value={revokeReason}
+              onChange={(e) => setRevokeReason(e.target.value)}
+              placeholder="e.g. Project completed / role change"
+              className="mt-1.5 w-full rounded-md border border-border-medium bg-surface p-2.5 text-sm text-primary-text"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setRevokeTarget(null);
+                setRevokeReason('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              isLoading={revokeMutation.isPending}
+              disabled={!revokeReason.trim()}
+              onClick={() => {
+                if (!revokeTarget) return;
+                revokeMutation.mutate({ grantId: revokeTarget.id, reason: revokeReason.trim() });
+              }}
+            >
+              Confirm Revocation
+            </Button>
+          </div>
+        </div>
+      </Drawer>
     </div>
   );
 }

@@ -2,6 +2,7 @@ package com.ulo.employees;
 
 import com.ulo.users.User;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 public record EmployeeResponse(
@@ -18,7 +19,9 @@ public record EmployeeResponse(
         String managerName,
         String status,
         LocalDate startDate,
-        LocalDate expiryDate
+        LocalDate expiryDate,
+        String employeeCode,
+        Instant updatedAt
 ) {
     public static EmployeeResponse from(Employee employee) {
         User manager = employee.getManager();
@@ -36,7 +39,9 @@ public record EmployeeResponse(
                 manager != null ? manager.getName() : null,
                 employee.getStatus().name(),
                 employee.getStartDate(),
-                employee.getExpiryDate()
+                employee.getExpiryDate(),
+                employee.getEmployeeCode(),
+                employee.getUpdatedAt()
         );
     }
 }

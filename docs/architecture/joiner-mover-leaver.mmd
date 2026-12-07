@@ -1,0 +1,11 @@
+flowchart TD
+  Start(["HR_ADMIN or MANAGER creates Employee (DRAFT)"]) --> Trigger["Trigger Lifecycle Event (JOINER / MOVER / LEAVER)"]
+  Trigger --> Eval["PolicyEvaluationService evaluates active department/title rules"]
+  Eval -->|"requiresApproval = true"| Pending["ApprovalRequest (PENDING) + Employee (PENDING_APPROVAL)"]
+  Pending -->|"Approve"| Tasks["Dispatch ProvisioningTasks (PENDING) in Outbox"]
+  Pending -->|"Reject / Cancel"| Closed["Approval CLOSED; no provisioning dispatched"]
+  Eval -->|"requiresApproval = false"| Tasks
+  Tasks --> Exec["ProvisioningService executes due tasks via ConnectorRouter"]
+  Exec -->|"Success"| GrantState["Update AccessGrant (ACTIVE or REVOKED) & Employee Status"]
+  Exec -->|"Transient Failure"| Retry["Exponential backoff retry (FAILED_RETRYING -> DEAD after max attempts)"]
+  GrantState --> Audit["Append SHA-256 chained AuditLog entry"]

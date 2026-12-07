@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertCircle, Pencil, Plus, RefreshCw, ShieldOff, Trash2 } from 'lucide-react';
 import { ApiError } from '@/api/client';
-import { triggerEmployeeLifecycle } from '@/api/approvals';
-import { deleteEmployee, listEmployees, type EmployeeDto } from '@/api/employees';
+import { triggerEmployeeLifecycle, listApprovals } from '@/api/approvals';
+import { listAuditLogs } from '@/api/audit';
+import { deleteEmployee, getEmployee, listEmployees, type EmployeeDto } from '@/api/employees';
+import { listAccessGrants, revokeAccessGrant, type AccessGrantDto } from '@/api/grants';
 import type { PolicyTrigger } from '@/api/policies';
+import { listProvisioningTasks } from '@/api/provisioning';
+import { listManagers } from '@/api/users';
 import { EmployeeFormDrawer } from '@/components/people/EmployeeFormDrawer';
+import { useAuthStore } from '@/stores/authStore';
 import {
   Button,
   ConfirmDialog,
@@ -26,17 +31,55 @@ export function PeoplePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
+  const user = useAuthStore((s) => s.user);
+  const isHrAdmin = user?.role === 'HR_ADMIN';
 
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('');
   const [employmentType, setEmploymentType] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') ?? '');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [managerFilter, setManagerFilter] = useState('');
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeDto | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [revokeGrantTarget, setRevokeGrantTarget] = useState<AccessGrantDto | null>(null);
+
+  const revokeGrantMutation = useMutation({
+    mutationFn: (grantId: number) =>
+      revokeAccessGrant(grantId, 'Revoked from employee details drawer'),
+    onSuccess: async (updated) => {
+      pushToast({
+        variant: 'success',
+        title: 'Revocation initiated',
+        description: `${updated.targetSystem} (${updated.entitlementKey}) -> ${updated.revocationStatus ?? 'QUEUED'}`,
+      });
+      setRevokeGrantTarget(null);
+      await queryClient.invalidateQueries({ queryKey: ['employee-drawer', 'grants'] });
+      await queryClient.invalidateQueries({ queryKey: ['grants'] });
+      await queryClient.invalidateQueries({ queryKey: ['provisioning'] });
+    },
+    onError: (err) => {
+      pushToast({
+        variant: 'error',
+        title: 'Revocation failed',
+        description: err instanceof ApiError ? err.message : 'Unable to revoke access.',
+      });
+      setRevokeGrantTarget(null);
+    },
+  });
+
+  const managersQuery = useQuery({
+    queryKey: ['users', 'managers'],
+    queryFn: listManagers,
+    enabled: isHrAdmin,
+  });
 
   const employeesQuery = useQuery({
-    queryKey: ['employees', { page, search, department, employmentType, statusFilter }],
+    queryKey: [
+      'employees',
+      { page, search, department, employmentType, statusFilter, locationFilter, managerFilter },
+    ],
     queryFn: () =>
       listEmployees({
         page,
@@ -45,7 +88,31 @@ export function PeoplePage() {
         department,
         employmentType,
         status: statusFilter,
+        location: locationFilter,
+        managerId: managerFilter ? Number(managerFilter) : undefined,
       }),
+  });
+
+  const drawerEmployeeId = selectedEmployee?.id;
+  const grantsQuery = useQuery({
+    queryKey: ['employee-drawer', 'grants', drawerEmployeeId],
+    queryFn: () => listAccessGrants({ employeeId: drawerEmployeeId }),
+    enabled: Boolean(drawerEmployeeId),
+  });
+  const tasksQuery = useQuery({
+    queryKey: ['employee-drawer', 'tasks', drawerEmployeeId],
+    queryFn: () => listProvisioningTasks({ employeeId: drawerEmployeeId }),
+    enabled: Boolean(drawerEmployeeId),
+  });
+  const approvalsQuery = useQuery({
+    queryKey: ['employee-drawer', 'approvals', drawerEmployeeId],
+    queryFn: () => listApprovals(),
+    enabled: Boolean(drawerEmployeeId),
+  });
+  const activityQuery = useQuery({
+    queryKey: ['employee-drawer', 'audit', selectedEmployee?.email],
+    queryFn: () => listAuditLogs({ search: selectedEmployee?.email, size: 8 }),
+    enabled: Boolean(drawerEmployeeId && isHrAdmin && selectedEmployee?.email),
   });
 
   const deleteMutation = useMutation({
@@ -91,9 +158,37 @@ export function PeoplePage() {
     },
   });
 
-  const employees = employeesQuery.data?.content ?? [];
+  const employees = useMemo(
+    () => employeesQuery.data?.content ?? [],
+    [employeesQuery.data?.content],
+  );
   const totalElements = employeesQuery.data?.totalElements;
   const totalPages = employeesQuery.data?.totalPages ?? 0;
+
+  const employeeIdParam = searchParams.get('employeeId');
+  useEffect(() => {
+    if (!employeeIdParam) return;
+    const numericId = Number(employeeIdParam);
+    if (!Number.isFinite(numericId) || numericId <= 0) return;
+
+    const existing = employees.find((emp) => emp.id === numericId);
+    if (existing) {
+      setSelectedEmployee(existing);
+      return;
+    }
+
+    let cancelled = false;
+    getEmployee(numericId)
+      .then((emp) => {
+        if (!cancelled) setSelectedEmployee(emp);
+      })
+      .catch(() => {
+        // Ignore invalid or unauthorized deep-link IDs.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [employeeIdParam, employees]);
 
   const columns: DataTableColumn<EmployeeDto>[] = [
     {
@@ -101,12 +196,12 @@ export function PeoplePage() {
       header: 'Person',
       render: (emp) => (
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-canvas font-mono text-[11px] font-medium text-secondary-text">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-canvas font-mono text-[0.8125rem] font-medium text-secondary-text">
             {getInitials(emp.name)}
           </span>
           <div className="min-w-0">
             <p className="truncate font-medium text-primary-text">{emp.name}</p>
-            <p className="truncate text-[11px] text-secondary-text">{emp.email}</p>
+            <p className="truncate text-[0.8125rem] text-secondary-text">{emp.email}</p>
           </div>
         </div>
       ),
@@ -117,7 +212,7 @@ export function PeoplePage() {
       render: (emp) => (
         <div className="min-w-0">
           <p className="truncate text-primary-text">{emp.jobRole}</p>
-          <p className="truncate text-[11px] text-secondary-text">{emp.department}</p>
+          <p className="truncate text-[0.8125rem] text-secondary-text">{emp.department}</p>
         </div>
       ),
     },
@@ -171,8 +266,8 @@ export function PeoplePage() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-primary-text">People</h1>
-          <p className="mt-0.5 text-[12px] tabular-nums text-secondary-text">
+          <h1 className="text-[2rem] font-bold tracking-[-0.02em] text-primary-text">People</h1>
+          <p className="mt-0.5 text-[0.8125rem] tabular-nums text-secondary-text">
             {totalElements !== undefined
               ? `${totalElements} ${totalElements === 1 ? 'employee' : 'employees'} in this workspace`
               : 'Employee lifecycle directory'}
@@ -207,7 +302,7 @@ export function PeoplePage() {
           }}
           placeholder="Department"
           aria-label="Filter by department"
-          className="h-8 w-full rounded-sm border border-border-medium bg-surface px-2.5 text-[12px] text-primary-text placeholder:text-secondary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink sm:w-40"
+          className="h-[2.5rem] w-full rounded-sm border border-border-medium bg-surface px-2.5 text-[0.8125rem] text-primary-text placeholder:text-secondary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink sm:w-40"
         />
 
         <select
@@ -217,7 +312,7 @@ export function PeoplePage() {
             setPage(0);
           }}
           aria-label="Filter by employment type"
-          className="h-8 rounded-sm border border-border-medium bg-surface px-2.5 text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="h-[2.5rem] rounded-sm border border-border-medium bg-surface px-2.5 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           <option value="">Type: Any</option>
           <option value="FULL_TIME">Full-time</option>
@@ -232,7 +327,7 @@ export function PeoplePage() {
             setPage(0);
           }}
           aria-label="Filter by status"
-          className="h-8 rounded-sm border border-border-medium bg-surface px-2.5 text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="h-[2.5rem] rounded-sm border border-border-medium bg-surface px-2.5 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           <option value="">State: Any</option>
           <option value="DRAFT">Draft</option>
@@ -245,13 +340,67 @@ export function PeoplePage() {
           <option value="AUTO_REVOKING">Auto-Revoking</option>
           <option value="REVOKED">Revoked</option>
         </select>
+
+        <input
+          type="text"
+          value={locationFilter}
+          onChange={(e) => {
+            setLocationFilter(e.target.value);
+            setPage(0);
+          }}
+          placeholder="Location"
+          aria-label="Filter by location"
+          className="h-[2.5rem] w-full rounded-sm border border-border-medium bg-surface px-2.5 text-[0.8125rem] text-primary-text placeholder:text-secondary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink sm:w-36"
+        />
+
+        {isHrAdmin && (
+          <select
+            value={managerFilter}
+            onChange={(e) => {
+              setManagerFilter(e.target.value);
+              setPage(0);
+            }}
+            aria-label="Filter by manager"
+            className="h-[2.5rem] rounded-sm border border-border-medium bg-surface px-2.5 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          >
+            <option value="">Manager: Any</option>
+            {(managersQuery.data ?? []).map((mgr) => (
+              <option key={mgr.id} value={String(mgr.id)}>
+                {mgr.name}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {(search ||
+          department ||
+          employmentType ||
+          statusFilter ||
+          locationFilter ||
+          managerFilter) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearch('');
+              setDepartment('');
+              setEmploymentType('');
+              setStatusFilter('');
+              setLocationFilter('');
+              setManagerFilter('');
+              setPage(0);
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
       </div>
 
       {/* Error */}
       {employeesQuery.isError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-4 py-3 text-[12px] text-status-failed-text"
+          className="border-status-failed-dot/30 flex flex-wrap items-center justify-between gap-3 rounded-sm border bg-status-failed-bg px-4 py-3 text-[0.8125rem] text-status-failed-text"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -285,7 +434,7 @@ export function PeoplePage() {
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-border-light pt-3 text-[12px] text-secondary-text">
+        <div className="flex items-center justify-between border-t border-border-light pt-3 text-[0.8125rem] text-secondary-text">
           <span className="tabular-nums">
             Page {page + 1} of {totalPages}
           </span>
@@ -313,7 +462,14 @@ export function PeoplePage() {
       {/* Employee Details Drawer */}
       <Drawer
         open={Boolean(selectedEmployee)}
-        onClose={() => setSelectedEmployee(null)}
+        onClose={() => {
+          setSelectedEmployee(null);
+          if (searchParams.has('employeeId')) {
+            const next = new URLSearchParams(searchParams);
+            next.delete('employeeId');
+            setSearchParams(next, { replace: true });
+          }
+        }}
         title={selectedEmployee?.name ?? ''}
         subtitle={
           selectedEmployee
@@ -356,15 +512,17 @@ export function PeoplePage() {
         {selectedEmployee && (
           <div className="space-y-5">
             {selectedStatus && (
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <Pill status={selectedStatus.pillStatus} label={selectedStatus.label} />
-                <span className="font-mono text-[11px] tabular-nums text-secondary-text">
-                  ID #{selectedEmployee.id}
+                <span className="font-mono text-[0.8125rem] tabular-nums text-secondary-text">
+                  {selectedEmployee.employeeCode
+                    ? `${selectedEmployee.employeeCode} · ID #${selectedEmployee.id}`
+                    : `ID #${selectedEmployee.id}`}
                 </span>
               </div>
             )}
 
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-md border border-border-light bg-canvas p-4 text-[12px]">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-md border border-border-light bg-canvas p-4 text-[0.8125rem]">
               <div>
                 <dt className="text-secondary-text">Email</dt>
                 <dd className="mt-0.5 font-medium text-primary-text">{selectedEmployee.email}</dd>
@@ -413,7 +571,7 @@ export function PeoplePage() {
               </div>
             </dl>
 
-            <div className="rounded-md border border-border-light bg-surface p-4 text-[12px] text-secondary-text">
+            <div className="rounded-md border border-border-light bg-surface p-4 text-[0.8125rem] text-secondary-text">
               <p className="font-medium text-primary-text">Lifecycle Actions</p>
               <p className="mt-1">
                 Evaluate active policies for this employee and initiate approval or provisioning.
@@ -459,6 +617,163 @@ export function PeoplePage() {
                 )}
               </div>
             </div>
+
+            {/* Access Grants Section */}
+            <div className="rounded-md border border-border-light bg-surface p-4 text-[0.8125rem]">
+              <p className="font-semibold text-primary-text">Access Grants</p>
+              {grantsQuery.isLoading ? (
+                <p className="mt-1.5 text-secondary-text">Loading grants...</p>
+              ) : (grantsQuery.data?.length ?? 0) === 0 ? (
+                <p className="mt-1.5 text-secondary-text">No access grants recorded.</p>
+              ) : (
+                <ul className="mt-2 space-y-2">
+                  {(grantsQuery.data ?? []).map((g) => {
+                    const revStatus = g.revocationStatus ?? 'NONE';
+                    const canRevoke =
+                      g.status !== 'REVOKED' &&
+                      revStatus !== 'REQUESTED' &&
+                      revStatus !== 'QUEUED' &&
+                      revStatus !== 'EXECUTING';
+                    return (
+                      <li
+                        key={g.id}
+                        className="flex items-center justify-between gap-2 rounded border border-border-light bg-canvas px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-primary-text">
+                            {g.targetSystem} · {g.entitlementKey}
+                          </p>
+                          <p className="text-[0.75rem] text-secondary-text">
+                            Granted {new Date(g.grantedAt).toLocaleDateString()}
+                            {revStatus !== 'NONE' ? ` · Revocation: ${revStatus}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="rounded-full border border-border-light bg-surface px-2 py-0.5 text-[0.75rem] font-medium text-primary-text">
+                            {g.status}
+                          </span>
+                          {canRevoke && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              aria-label={`Revoke ${g.targetSystem} ${g.entitlementKey}`}
+                              onClick={() => setRevokeGrantTarget(g)}
+                            >
+                              <ShieldOff className="h-3 w-3" aria-hidden="true" />
+                              Revoke
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            {/* Provisioning Tasks Section */}
+            <div className="rounded-md border border-border-light bg-surface p-4 text-[0.8125rem]">
+              <p className="font-semibold text-primary-text">Provisioning Tasks</p>
+              {tasksQuery.isLoading ? (
+                <p className="mt-1.5 text-secondary-text">Loading tasks...</p>
+              ) : (tasksQuery.data?.length ?? 0) === 0 ? (
+                <p className="mt-1.5 text-secondary-text">No provisioning tasks recorded.</p>
+              ) : (
+                <ul className="mt-2 space-y-2">
+                  {(tasksQuery.data ?? []).map((t) => (
+                    <li
+                      key={t.id}
+                      className="rounded border border-border-light bg-canvas px-3 py-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-primary-text">
+                          {t.targetSystem} · {t.operation}
+                        </span>
+                        <span className="rounded-full border border-border-light bg-surface px-2 py-0.5 text-[0.75rem] font-medium text-primary-text">
+                          {t.status}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[0.75rem] text-secondary-text">
+                        {t.entitlementKey} · Attempts: {t.attemptCount}
+                        {t.errorMessage ? ` · ${t.errorMessage}` : ''}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Approvals Section */}
+            <div className="rounded-md border border-border-light bg-surface p-4 text-[0.8125rem]">
+              <p className="font-semibold text-primary-text">Approvals</p>
+              {approvalsQuery.isLoading ? (
+                <p className="mt-1.5 text-secondary-text">Loading approvals...</p>
+              ) : (
+                (() => {
+                  const empApprovals = (approvalsQuery.data ?? []).filter(
+                    (a) => a.employeeId === selectedEmployee.id,
+                  );
+                  if (empApprovals.length === 0) {
+                    return <p className="mt-1.5 text-secondary-text">No approval requests.</p>;
+                  }
+                  return (
+                    <ul className="mt-2 space-y-2">
+                      {empApprovals.map((a) => (
+                        <li
+                          key={a.id}
+                          className="flex items-center justify-between gap-2 rounded border border-border-light bg-canvas px-3 py-2"
+                        >
+                          <div>
+                            <p className="font-medium text-primary-text">
+                              {a.lifecycleAction} · Plan v{a.planVersion}
+                            </p>
+                            {a.decisionReason && (
+                              <p className="text-[0.75rem] text-secondary-text">
+                                {a.decisionReason}
+                              </p>
+                            )}
+                          </div>
+                          <span className="rounded-full border border-border-light bg-surface px-2 py-0.5 text-[0.75rem] font-medium text-primary-text">
+                            {a.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                })()
+              )}
+            </div>
+
+            {/* Activity / Audit Timeline (HR_ADMIN) */}
+            {isHrAdmin && (
+              <div className="rounded-md border border-border-light bg-surface p-4 text-[0.8125rem]">
+                <p className="font-semibold text-primary-text">Recent Activity</p>
+                {activityQuery.isLoading ? (
+                  <p className="mt-1.5 text-secondary-text">Loading activity...</p>
+                ) : (activityQuery.data?.content.length ?? 0) === 0 ? (
+                  <p className="mt-1.5 text-secondary-text">No recent audit events.</p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {(activityQuery.data?.content ?? []).map((ev) => (
+                      <li
+                        key={ev.seq}
+                        className="rounded border border-border-light bg-canvas px-3 py-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-primary-text">{ev.action}</span>
+                          <span className="text-[0.8125rem] text-secondary-text">
+                            {new Date(ev.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[0.8125rem] text-secondary-text">
+                          Actor: {ev.actor}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
         )}
       </Drawer>
@@ -481,6 +796,25 @@ export function PeoplePage() {
         confirmLabel="Delete employee"
         variant="danger"
         isLoading={deleteMutation.isPending}
+      />
+
+      <ConfirmDialog
+        open={Boolean(revokeGrantTarget)}
+        onClose={() => setRevokeGrantTarget(null)}
+        onConfirm={() => {
+          if (revokeGrantTarget) {
+            revokeGrantMutation.mutate(revokeGrantTarget.id);
+          }
+        }}
+        title="Revoke employee access?"
+        description={
+          revokeGrantTarget
+            ? `Remove ${revokeGrantTarget.employeeName}'s access to ${revokeGrantTarget.targetSystem} (${revokeGrantTarget.entitlementKey}) via the outbox revocation workflow?`
+            : ''
+        }
+        confirmLabel="Confirm Revocation"
+        variant="danger"
+        isLoading={revokeGrantMutation.isPending}
       />
 
       {/* Employee Create / Edit Form Drawer */}

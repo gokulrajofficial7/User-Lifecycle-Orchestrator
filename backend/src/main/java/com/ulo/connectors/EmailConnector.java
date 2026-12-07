@@ -1,5 +1,6 @@
 package com.ulo.connectors;
 
+import com.ulo.auth.RecoveryEmailService;
 import com.ulo.employees.Employee;
 import com.ulo.integrations.IntegrationConfig;
 import com.ulo.integrations.IntegrationHealthStatus;
@@ -7,6 +8,7 @@ import com.ulo.policies.PolicyActionType;
 import com.ulo.policies.PolicyApp;
 import com.ulo.provisioning.ConnectorOutcome;
 import com.ulo.provisioning.ProvisioningTask;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -20,6 +22,8 @@ public class EmailConnector implements SystemConnector {
 
     private final ConnectorProperties properties;
     private final RestClient.Builder restClientBuilder;
+    @Autowired(required = false)
+    private RecoveryEmailService recoveryEmailService;
 
     public EmailConnector(ConnectorProperties properties, RestClient.Builder restClientBuilder) {
         this.properties = properties;
@@ -38,8 +42,10 @@ public class EmailConnector implements SystemConnector {
 
     @Override
     public boolean isConfigured() {
-        return properties.getEmailApiKey() != null && !properties.getEmailApiKey().isBlank()
+        boolean resendConfigured = properties.getEmailApiKey() != null && !properties.getEmailApiKey().isBlank()
                 && properties.getEmailFrom() != null && !properties.getEmailFrom().isBlank();
+        boolean smtpConfigured = recoveryEmailService != null && recoveryEmailService.isConfigured();
+        return resendConfigured || smtpConfigured;
     }
 
     @Override
@@ -47,8 +53,11 @@ public class EmailConnector implements SystemConnector {
         if (!isConfigured()) {
             return new ConnectorTestResult(
                     IntegrationHealthStatus.UNCONFIGURED,
-                    "EMAIL_API_KEY and EMAIL_FROM environment variables are required"
+                    "Configure MAIL_MODE=smtp (Gmail) / MAIL_MODE=mailpit, or EMAIL_API_KEY and EMAIL_FROM"
             );
+        }
+        if (recoveryEmailService != null && recoveryEmailService.isConfigured()) {
+            return new ConnectorTestResult(IntegrationHealthStatus.HEALTHY, "SMTP email delivery is configured");
         }
         try {
             RestClient client = clientFor(config);
@@ -70,6 +79,17 @@ public class EmailConnector implements SystemConnector {
         }
         if (task.getOperation() != PolicyActionType.SEND_EMAIL) {
             return ConnectorOutcome.permanentError("UNSUPPORTED_OP", "Unsupported Email operation: " + task.getOperation());
+        }
+        if (recoveryEmailService != null && recoveryEmailService.isConfigured()) {
+            boolean sent = recoveryEmailService.sendLifecycleEmail(
+                    employee.getEmail(),
+                    "Orchestrator lifecycle notification (" + task.getEntitlementKey() + ")",
+                    "Lifecycle Update for " + employee.getName(),
+                    "Hello " + employee.getName() + ", a lifecycle action (" + task.getEntitlementKey() + ") has been processed for your TechNova account."
+            );
+            return sent
+                    ? ConnectorOutcome.ok(employee.getEmail())
+                    : ConnectorOutcome.transientError("SMTP_ERROR", "SMTP email delivery failed");
         }
         try {
             RestClient client = clientFor(config);

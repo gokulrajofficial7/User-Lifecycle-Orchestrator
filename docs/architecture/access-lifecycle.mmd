@@ -1,0 +1,27 @@
+sequenceDiagram
+  actor Emp as EMPLOYEE
+  actor Admin as HR_ADMIN / MANAGER
+  participant API as Spring Boot API
+  participant DB as MySQL (ulo_db)
+  participant Outbox as Provisioning Outbox
+  participant Conn as ConnectorRouter
+
+  Note over Emp,Conn: 1. Employee Access Request & Approval
+  Emp->>API: POST /api/v1/employee/access-requests
+  API->>DB: Save ApprovalRequest (PENDING) + Notification
+  Admin->>API: POST /api/v1/approvals/{id}/approve
+  API->>DB: Create AccessGrant (PROVISIONING) + ProvisioningTask (PENDING)
+  Outbox->>Conn: Provision target system access
+  Conn-->>Outbox: ConnectorOutcome (SUCCESS)
+  Outbox->>DB: AccessGrant -> ACTIVE + AuditLog (SHA-256)
+
+  Note over Emp,Conn: 2. Direct Grant & Direct/Self-Service Revocation
+  Admin->>API: POST /api/v1/grants/direct
+  API->>DB: Create AccessGrant + Outbox ProvisioningTask
+  Emp->>API: POST /api/v1/employee/grants/{id}/request-removal
+  API->>DB: Create Removal ApprovalRequest (PENDING)
+  Admin->>API: POST /api/v1/grants/{id}/revoke
+  API->>DB: Mark revocation_status=PENDING + Outbox Deprovision Task
+  Outbox->>Conn: Revoke target system access
+  Conn-->>Outbox: ConnectorOutcome (SUCCESS)
+  Outbox->>DB: AccessGrant -> REVOKED + AuditLog (SHA-256)

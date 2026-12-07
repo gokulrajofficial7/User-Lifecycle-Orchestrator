@@ -9,6 +9,8 @@ server:
     include-exception: false
 
 spring:
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
   application:
     name: ulo-backend
   profiles:
@@ -84,6 +86,30 @@ app:
       email: ${BOOTSTRAP_ADMIN_EMAIL:}
       password: ${BOOTSTRAP_ADMIN_PASSWORD:}
       name: ${BOOTSTRAP_ADMIN_NAME:}
+  demo:
+    seed-enabled: ${DEMO_SEED_ENABLED:false}
+    admin-email: ${DEMO_ADMIN_EMAIL:orchestrator.hr.demo@gmail.com}
+    admin-password: ${DEMO_ADMIN_PASSWORD:}
+    admin-name: ${DEMO_ADMIN_NAME:Kavya Menon}
+    manager-email: ${DEMO_MANAGER_EMAIL:orchestrator.manager.demo@gmail.com}
+    manager-password: ${DEMO_MANAGER_PASSWORD:}
+    manager-name: ${DEMO_MANAGER_NAME:Rohit Shah}
+    employee-email: ${DEMO_EMPLOYEE_EMAIL:orchestrator.employee.demo@gmail.com}
+    employee-password: ${DEMO_EMPLOYEE_PASSWORD:}
+    employee-name: ${DEMO_EMPLOYEE_NAME:Meera DemoEmployee}
+  mail:
+    mode: ${MAIL_MODE:unconfigured}
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:}
+    smtp-auth: ${MAIL_SMTP_AUTH:true}
+    starttls: ${MAIL_SMTP_STARTTLS:true}
+
+ulo:
+  connectors:
+    simulated-mode: ${ULO_CONNECTORS_SIMULATED_MODE:false}
 
 logging:
   level:

@@ -7,6 +7,7 @@ import com.ulo.approvals.ApprovalRequestRepository;
 import com.ulo.approvals.ProvisioningPlanDispatcher;
 import com.ulo.audit.AuditService;
 import com.ulo.auth.AccessControlService;
+import com.ulo.auth.RecoveryEmailService;
 import com.ulo.auth.UserPrincipal;
 import com.ulo.common.exception.ConflictException;
 import com.ulo.common.exception.ForbiddenException;
@@ -14,10 +15,12 @@ import com.ulo.common.exception.ResourceNotFoundException;
 import com.ulo.employees.Employee;
 import com.ulo.employees.EmployeeRepository;
 import com.ulo.employees.EmployeeStatus;
+import com.ulo.notifications.NotificationService;
 import com.ulo.policies.PolicyActionType;
 import com.ulo.policies.PolicySimulationResponse;
 import com.ulo.users.Role;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +44,10 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
     private final ObjectMapper objectMapper;
     private final ObjectProvider<ConnectorExecutor> connectorExecutorProvider;
     private final ObjectProvider<GrantReconciliationHook> grantHookProvider;
+    @Autowired(required = false)
+    private NotificationService notificationService;
+    @Autowired(required = false)
+    private RecoveryEmailService recoveryEmailService;
 
     public ProvisioningService(ProvisioningTaskRepository taskRepository,
                                EmployeeRepository employeeRepository,
@@ -151,6 +158,12 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
         ConnectorExecutor executor = connectorExecutorProvider.getIfAvailable();
         GrantReconciliationHook grantHook = grantHookProvider.getIfAvailable();
 
+        for (ProvisioningTask claimedTask : claimed) {
+            if (grantHook != null) {
+                grantHook.onTaskRunning(claimedTask, claimedTask.getEmployee());
+            }
+        }
+
         int processed = 0;
         for (ProvisioningTask task : claimed) {
             processed++;
@@ -168,6 +181,25 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
                         "PROVISIONING_TASK",
                         String.valueOf(task.getId()),
                         Map.of("reason", "stale_plan_at_execution")
+                );
+                continue;
+            }
+
+            if (task.getApprovalRequest() != null
+                    && (task.getApprovalRequest().getStatus() == com.ulo.approvals.ApprovalStatus.WITHDRAWN
+                    || task.getApprovalRequest().getStatus() == com.ulo.approvals.ApprovalStatus.DECLINED
+                    || task.getApprovalRequest().getStatus() == com.ulo.approvals.ApprovalStatus.CANCELLED)) {
+                task.setStatus(ProvisioningTaskStatus.CANCELLED);
+                task.setLockedUntil(null);
+                task.setErrorCode("APPROVAL_" + task.getApprovalRequest().getStatus().name());
+                task.setErrorMessage("Skipped execution because approval was " + task.getApprovalRequest().getStatus().name());
+                taskRepository.save(task);
+                auditService.record(
+                        actor,
+                        "PROVISIONING_TASK_CANCELLED",
+                        "PROVISIONING_TASK",
+                        String.valueOf(task.getId()),
+                        Map.of("reason", "approval_" + task.getApprovalRequest().getStatus().name())
                 );
                 continue;
             }
@@ -195,6 +227,27 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
                         String.valueOf(task.getId()),
                         Map.of("employeeId", employee.getId(), "targetSystem", task.getTargetSystem().name())
                 );
+
+                if (notificationService != null) {
+                    notificationService.notifyHrAdmins(
+                            "PROVISIONING_DONE",
+                            "Task completed: " + employee.getName(),
+                            task.getTargetSystem().name() + " " + task.getOperation().name() + " completed.",
+                            "EMPLOYEE",
+                            employee.getId(),
+                            "task:done:" + task.getId()
+                    );
+                }
+                if (recoveryEmailService != null && task.getTargetSystem() != com.ulo.policies.PolicyApp.EMAIL) {
+                    recoveryEmailService.sendLifecycleEmail(
+                            employee.getEmail(),
+                            "Orchestrator — " + task.getTargetSystem().name() + " access updated",
+                            "Access Update: " + task.getTargetSystem().name(),
+                            "Hello " + employee.getName() + ", your " + task.getTargetSystem().name()
+                                    + " lifecycle task (" + task.getOperation().name() + " · " + task.getEntitlementKey()
+                                    + ") has completed."
+                    );
+                }
             } else if (outcome.transientFailure() && task.getAttemptCount() < task.getMaxAttempts()) {
                 long backoffSeconds = BASE_RETRY_SECONDS * (1L << (task.getAttemptCount() - 1));
                 task.setStatus(ProvisioningTaskStatus.FAILED_RETRYING);
@@ -217,6 +270,9 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
                 task.setErrorCode(outcome.errorCode());
                 task.setErrorMessage(outcome.sanitizedError());
                 taskRepository.save(task);
+                if (grantHook != null) {
+                    grantHook.onTaskFailed(task, employee, true);
+                }
 
                 auditService.record(
                         actor,
@@ -225,6 +281,18 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
                         String.valueOf(task.getId()),
                         Map.of("attempt", task.getAttemptCount(), "errorCode", String.valueOf(outcome.errorCode()))
                 );
+
+                if (notificationService != null) {
+                    notificationService.notifyHrAdmins(
+                            "PROVISIONING_DEAD",
+                            "Provisioning failed: " + employee.getName(),
+                            task.getTargetSystem().name() + " " + task.getOperation().name()
+                                    + " moved to DEAD (" + outcome.errorCode() + ").",
+                            "PROVISIONING_TASK",
+                            task.getId(),
+                            "task:dead:" + task.getId()
+                    );
+                }
             }
 
             reconcileEmployeeStatus(employee);

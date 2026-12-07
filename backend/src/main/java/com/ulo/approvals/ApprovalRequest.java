@@ -63,6 +63,9 @@ public class ApprovalRequest {
     @Column(name = "plan_version", nullable = false)
     private Long planVersion = 0L;
 
+    @Column(name = "target_grant_id")
+    private Long targetGrantId;
+
     @Column(name = "decision_reason", columnDefinition = "TEXT")
     private String decisionReason;
 
@@ -125,6 +128,9 @@ public class ApprovalRequest {
 
     public Long getPlanVersion() { return planVersion; }
     public void setPlanVersion(Long planVersion) { this.planVersion = planVersion; }
+
+    public Long getTargetGrantId() { return targetGrantId; }
+    public void setTargetGrantId(Long targetGrantId) { this.targetGrantId = targetGrantId; }
 
     public String getDecisionReason() { return decisionReason; }
     public void setDecisionReason(String decisionReason) { this.decisionReason = decisionReason; }

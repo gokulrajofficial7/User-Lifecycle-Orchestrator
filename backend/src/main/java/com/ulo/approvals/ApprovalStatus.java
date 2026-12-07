@@ -5,5 +5,7 @@ public enum ApprovalStatus {
     APPROVED,
     REJECTED,
     EXPIRED,
-    CANCELLED
+    CANCELLED,
+    WITHDRAWN,
+    DECLINED
 }

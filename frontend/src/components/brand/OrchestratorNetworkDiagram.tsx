@@ -138,11 +138,11 @@ export function OrchestratorNetworkDiagram({
         <div className="flex h-16 w-16 items-center justify-center rounded-full border border-border-light bg-surface shadow-md">
           <OrchestratorLogoMark size={44} />
         </div>
-        <span className="mt-2 whitespace-nowrap text-[11px] font-semibold text-primary-text">
+        <span className="mt-[0.5rem] whitespace-nowrap text-[0.9375rem] font-semibold text-primary-text">
           Orchestrator core
         </span>
         {showSubtitles && (
-          <span className="whitespace-nowrap text-[10px] text-secondary-text">
+          <span className="whitespace-nowrap text-[0.8125rem] text-secondary-text">
             Policies, approvals, audit
           </span>
         )}
@@ -154,12 +154,14 @@ export function OrchestratorNetworkDiagram({
           key={node.name}
           className={cn('absolute flex flex-col items-center', node.positionClass)}
         >
-          <div className="flex h-11 w-11 items-center justify-center rounded-md border border-border-light bg-surface text-ink shadow-sm">
+          <div className="flex h-[3.5rem] w-[3.5rem] items-center justify-center rounded-[0.75rem] border border-border-light bg-surface text-accent-teal shadow-sm sm:h-[4rem] sm:w-[4rem]">
             {node.icon}
           </div>
-          <span className="mt-1.5 text-[11px] font-medium text-primary-text">{node.name}</span>
+          <span className="mt-[0.5rem] text-[0.9375rem] font-semibold text-primary-text">
+            {node.name}
+          </span>
           {showSubtitles && (
-            <span className="text-[10px] text-secondary-text">{node.subtitle}</span>
+            <span className="text-[0.8125rem] text-secondary-text">{node.subtitle}</span>
           )}
         </div>
       ))}

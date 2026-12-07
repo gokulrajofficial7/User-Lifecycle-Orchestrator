@@ -1,12 +1,20 @@
 package com.ulo.grants;
 
 import com.ulo.policies.PolicyApp;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface AccessGrantRepository extends JpaRepository<AccessGrant, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM AccessGrant g WHERE g.id = :id")
+    Optional<AccessGrant> findByIdForUpdate(@Param("id") Long id);
 
     List<AccessGrant> findAllByOrderByGrantedAtDesc();
 
@@ -28,4 +36,6 @@ public interface AccessGrantRepository extends JpaRepository<AccessGrant, Long> 
             PolicyApp targetSystem,
             List<AccessGrantStatus> statuses
     );
+
+    Optional<AccessGrant> findFirstByRevocationTaskId(Long revocationTaskId);
 }

@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 
-export type UserRole = 'HR_ADMIN' | 'MANAGER';
+export type UserRole = 'HR_ADMIN' | 'MANAGER' | 'EMPLOYEE';
+
+export function getDefaultHomeRoute(role?: UserRole | null): string {
+  return role === 'EMPLOYEE' ? '/employee/dashboard' : '/dashboard';
+}
 
 export interface AuthUser {
   id: number;
@@ -40,6 +44,7 @@ export interface AuthState {
   accessToken: string | null;
   user: AuthUser | null;
   status: AuthStatus;
+  logoutNonce: number;
   setSession: (accessToken: string, user: AuthUser) => void;
   setStatus: (status: AuthStatus) => void;
   logout: () => void;
@@ -52,6 +57,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   accessToken: readStoredToken(),
   user: null,
   status: readStoredToken() ? 'restoring' : 'unauthenticated',
+  logoutNonce: 0,
   setSession: (accessToken, user) => {
     writeStoredToken(accessToken);
     set({ accessToken, user, status: 'authenticated' });
@@ -59,6 +65,20 @@ export const useAuthStore = create<AuthState>((set) => ({
   setStatus: (status) => set({ status }),
   logout: () => {
     writeStoredToken(null);
-    set({ accessToken: null, user: null, status: 'unauthenticated' });
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.credentials &&
+      typeof navigator.credentials.preventSilentAccess === 'function'
+    ) {
+      void navigator.credentials.preventSilentAccess().catch(() => {
+        // Ignore unsupported environments
+      });
+    }
+    set((state) => ({
+      accessToken: null,
+      user: null,
+      status: 'unauthenticated',
+      logoutNonce: state.logoutNonce + 1,
+    }));
   },
 }));

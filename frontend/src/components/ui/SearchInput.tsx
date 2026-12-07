@@ -46,7 +46,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     return (
       <div className={cn('relative flex items-center', className)}>
         <Search
-          className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-secondary-text"
+          className="pointer-events-none absolute left-[0.875rem] h-[1.125rem] w-[1.125rem] text-secondary-text"
           aria-hidden="true"
         />
         <input
@@ -58,8 +58,8 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           placeholder={placeholder}
           aria-label={ariaLabel}
           className={cn(
-            'h-8 w-full rounded-sm border border-border-light bg-surface pl-8 pr-8 text-[13px] text-primary-text shadow-xs placeholder:text-secondary-text',
-            'transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/15',
+            'h-[3rem] w-full rounded-[0.5rem] border border-border-medium bg-surface pl-[2.5rem] pr-[2.5rem] text-[0.9375rem] text-primary-text shadow-xs placeholder:text-secondary-text',
+            'transition-[border-color,box-shadow] duration-fast ease-standard focus:border-accent-teal focus:outline-none focus:ring-[3px] focus:ring-teal-soft',
             '[&::-webkit-search-cancel-button]:hidden',
           )}
           {...props}
@@ -69,13 +69,13 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             type="button"
             onClick={handleClear}
             aria-label="Clear search"
-            className="absolute right-2 inline-flex h-5 w-5 items-center justify-center rounded-sm text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            className="absolute right-2 inline-flex h-5 w-5 items-center justify-center rounded-sm text-secondary-text transition-colors duration-fast ease-standard hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         ) : (
           shortcutHint && (
-            <kbd className="pointer-events-none absolute right-2 rounded border border-border-light bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-medium text-secondary-text">
+            <kbd className="pointer-events-none absolute right-[0.625rem] rounded border border-border-light bg-canvas px-[0.375rem] py-[0.125rem] font-mono text-[0.8125rem] font-medium text-secondary-text">
               {shortcutHint}
             </kbd>
           )

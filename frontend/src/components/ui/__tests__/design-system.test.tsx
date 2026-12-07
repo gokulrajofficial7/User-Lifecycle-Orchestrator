@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,6 +14,7 @@ import {
   Skeleton,
   SkeletonText,
   StatStrip,
+  TiltSurface,
   ToastContainer,
   useToastStore,
   type DataTableColumn,
@@ -38,6 +40,34 @@ describe('Design System Components', () => {
       const btn = screen.getByRole('button', { name: 'Saving' });
       expect(btn).toBeDisabled();
       expect(btn).toHaveAttribute('aria-busy', 'true');
+      expect(btn).toHaveClass('disabled:pointer-events-none');
+    });
+
+    it('renders magnetic and ripple-enabled primary button cleanly', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(
+        <Button magnetic ripple onClick={onClick}>
+          Launch
+        </Button>,
+      );
+      const btn = screen.getByRole('button', { name: 'Launch' });
+      await user.click(btn);
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('TiltSurface', () => {
+    it('renders wrapped content inside a perspective transform surface', () => {
+      const { container } = render(
+        <TiltSurface maxTiltDeg={2.5}>
+          <span>Connected Systems</span>
+        </TiltSurface>,
+      );
+      expect(screen.getByText('Connected Systems')).toBeInTheDocument();
+      expect(container.firstChild).toHaveStyle({
+        transform: 'perspective(960px) rotateX(0deg) rotateY(0deg)',
+      });
     });
   });
 
@@ -247,6 +277,37 @@ describe('Design System Components', () => {
 
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores focus to the triggering element when closed', async () => {
+      const user = userEvent.setup();
+      const onConfirm = vi.fn();
+
+      function TestHarness() {
+        const [open, setOpen] = useState(false);
+        return (
+          <div>
+            <Button onClick={() => setOpen(true)}>Trigger Revoke</Button>
+            <ConfirmDialog
+              open={open}
+              onClose={() => setOpen(false)}
+              onConfirm={onConfirm}
+              title="Confirm action"
+              description="Please confirm."
+            />
+          </div>
+        );
+      }
+
+      render(<TestHarness />);
+      const trigger = screen.getByRole('button', { name: 'Trigger Revoke' });
+      await user.click(trigger);
+      expect(screen.getByRole('alertdialog', { name: 'Confirm action' })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      await vi.waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
     });
   });
 });

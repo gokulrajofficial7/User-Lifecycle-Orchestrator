@@ -1,0 +1,8 @@
+package com.ulo.grants;
+
+public enum RevocationInitiatorType {
+    EMPLOYEE_REQUESTED_REMOVAL,
+    MANAGER_INITIATED_REVOCATION,
+    HR_ADMIN_INITIATED_REVOCATION,
+    SYSTEM_INITIATED_REVOCATION
+}

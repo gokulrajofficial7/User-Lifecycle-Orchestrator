@@ -1,0 +1,41 @@
+flowchart LR
+  subgraph Client["React 18 + TypeScript SPA (:5173)"]
+    AdminUI["HR_ADMIN & MANAGER Console"]
+    EmpUI["EMPLOYEE Self-Service Portal"]
+  end
+
+  subgraph Edge["Security & Rate Limiting"]
+    SecFilter["Spring Security 6 + JwtAuthenticationFilter"]
+    RateLimit["LoginRateLimiter & ApiRateLimiter"]
+    TokenRev["TokenRevocationService"]
+  end
+
+  subgraph Core["Modular Monolith Core (Spring Boot 3.4.1 / Java 17+)"]
+    Controllers["16 REST Controllers (/api/v1/*)"]
+    Services["Domain Services (@Transactional + RBAC Scope)"]
+    Outbox["Transactional Outbox (provisioning_tasks + retry scheduler)"]
+    Audit["SHA-256 Hash-Chained AuditService"]
+  end
+
+  subgraph Data["Persistence (MySQL 8.0 / Flyway V1–V20)"]
+    DB[("ulo_db")]
+  end
+
+  subgraph Connectors["ConnectorRouter"]
+    Sim["Simulated Mode (ULO_CONNECTORS_SIMULATED_MODE=true)"]
+    Real["Real API Mode (GitHub, Slack, Discord, Email)"]
+  end
+
+  AdminUI -->|"Bearer JWT"| SecFilter
+  EmpUI -->|"Bearer JWT"| SecFilter
+  SecFilter --> RateLimit
+  SecFilter --> TokenRev
+  SecFilter --> Controllers
+  Controllers --> Services
+  Services --> DB
+  Services --> Outbox
+  Services --> Audit
+  Audit --> DB
+  Outbox --> Connectors
+  Connectors --> Sim
+  Connectors --> Real

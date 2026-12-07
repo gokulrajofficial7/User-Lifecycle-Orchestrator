@@ -24,4 +24,8 @@ public interface ApprovalRequestRepository extends JpaRepository<ApprovalRequest
     List<ApprovalRequest> findByEmployeeManagerIdAndStatusOrderByCreatedAtDesc(Long managerId, ApprovalStatus status);
 
     List<ApprovalRequest> findAllByEmployeeIdAndStatus(Long employeeId, ApprovalStatus status);
+
+    List<ApprovalRequest> findAllByEmployeeIdOrderByCreatedAtDesc(Long employeeId);
+
+    boolean existsByTokenHash(String tokenHash);
 }

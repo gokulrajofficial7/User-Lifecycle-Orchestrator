@@ -92,7 +92,9 @@ describe('DashboardPage', () => {
       expect(screen.getAllByText('Priya Raghavan').length).toBeGreaterThanOrEqual(1);
     });
     expect(screen.getByText('Backend Engineer')).toBeInTheDocument();
-    expect(screen.getByText('No lifecycle events streamed yet')).toBeInTheDocument();
+    expect(
+      screen.getByText('Review full lifecycle trail in Audit Log & Workflows'),
+    ).toBeInTheDocument();
   });
 
   it('displays error banner with retry when backend fails', async () => {

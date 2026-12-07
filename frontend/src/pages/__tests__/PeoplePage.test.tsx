@@ -55,6 +55,15 @@ describe('PeoplePage and Employee Forms', () => {
       email: 'hr@ulo.local',
       role: 'HR_ADMIN',
     });
+    server.use(
+      http.get(`${API_BASE}/api/v1/users/managers`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/api/v1/grants`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/api/v1/provisioning/tasks`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/api/v1/approvals`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/api/v1/audit/logs`, () =>
+        HttpResponse.json({ content: [], page: 0, size: 8, totalElements: 0, totalPages: 0 }),
+      ),
+    );
   });
 
   it('renders directory, opens 520px drawer on row click, and deletes DRAFT employee via ConfirmDialog', async () => {

@@ -36,9 +36,11 @@ export function EmptyState({
       >
         {icon ?? <Inbox className="h-5 w-5" />}
       </div>
-      <HeadingTag className="mt-3 text-[13px] font-semibold text-primary-text">{title}</HeadingTag>
+      <HeadingTag className="mt-3 text-[0.8125rem] font-semibold text-primary-text">
+        {title}
+      </HeadingTag>
       {description && (
-        <p className="mt-1 max-w-sm text-[12px] leading-[18px] text-secondary-text">
+        <p className="mt-[0.25rem] max-w-md text-[0.9375rem] leading-[1.45] text-secondary-text">
           {description}
         </p>
       )}

@@ -33,11 +33,13 @@ export function ConfirmDialog({
   const titleId = useId();
   const descriptionId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
 
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     cancelRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -48,7 +50,13 @@ export function ConfirmDialog({
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      const trigger = previousFocusRef.current;
+      if (trigger && typeof trigger.focus === 'function') {
+        requestAnimationFrame(() => trigger.focus());
+      }
+    };
   }, [open, isLoading, onClose]);
 
   const transition = shouldReduceMotion ? REDUCED_TRANSITION : SPRING_SNAPPY;
@@ -63,7 +71,7 @@ export function ConfirmDialog({
             exit={{ opacity: 0 }}
             transition={shouldReduceMotion ? REDUCED_TRANSITION : { duration: 0.15 }}
             onClick={() => !isLoading && onClose()}
-            className="fixed inset-0 bg-ink/30 backdrop-blur-[1px]"
+            className="bg-ink/30 fixed inset-0 backdrop-blur-[1px]"
             aria-hidden="true"
           />
           <motion.div
@@ -80,19 +88,19 @@ export function ConfirmDialog({
             <div className="flex items-start gap-3">
               {variant === 'danger' && (
                 <div
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-status-failed-bg text-status-failed-text"
+                  className="flex h-[2.5rem] w-8 shrink-0 items-center justify-center rounded-sm bg-status-failed-bg text-status-failed-text"
                   aria-hidden="true"
                 >
                   <AlertTriangle className="h-4 w-4" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <h2 id={titleId} className="text-[14px] font-semibold text-primary-text">
+                <h2 id={titleId} className="text-[0.875rem] font-semibold text-primary-text">
                   {title}
                 </h2>
                 <p
                   id={descriptionId}
-                  className="mt-1.5 text-[13px] leading-[19px] text-secondary-text"
+                  className="mt-1.5 text-[0.8125rem] leading-[19px] text-secondary-text"
                 >
                   {description}
                 </p>

@@ -1,6 +1,7 @@
 package com.ulo;
 
 import com.ulo.connectors.ConnectorProperties;
+import com.ulo.demo.DemoDataProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -8,7 +9,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import java.util.TimeZone;
 
 @SpringBootApplication
-@EnableConfigurationProperties(ConnectorProperties.class)
+@EnableConfigurationProperties({ConnectorProperties.class, DemoDataProperties.class})
 public class UloApplication {
 
     static {

@@ -53,6 +53,8 @@ public class EmployeeController {
             @RequestParam(required = false) EmployeeStatus status,
             @RequestParam(required = false) String department,
             @RequestParam(required = false) EmploymentType employmentType,
+            @RequestParam(required = false) String location,
+            @RequestParam(required = false) Long managerId,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
         if (search != null && !search.isBlank()) {
@@ -60,7 +62,9 @@ public class EmployeeController {
         }
         int clampedSize = Math.min(Math.max(size, 1), 100);
         Pageable pageable = PageRequest.of(Math.max(page, 0), clampedSize, Sort.by(Sort.Direction.DESC, "id"));
-        return employeeService.listEmployees(search, status, department, employmentType, pageable, principal);
+        return employeeService.listEmployees(
+                search, status, department, employmentType, location, managerId, pageable, principal
+        );
     }
 
     @PostMapping

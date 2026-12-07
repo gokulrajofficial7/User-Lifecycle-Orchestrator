@@ -15,7 +15,14 @@ public record AccessGrantResponse(
         AccessGrantStatus status,
         Instant grantedAt,
         Instant expiresAt,
-        Instant revokedAt
+        Instant revokedAt,
+        RevocationOperationStatus revocationStatus,
+        RevocationInitiatorType revocationInitiatorType,
+        Long revocationRequestedByUserId,
+        String revocationReason,
+        Long revocationTaskId,
+        Instant revocationRequestedAt,
+        int revocationAttempt
 ) {
     public static AccessGrantResponse from(AccessGrant grant) {
         return new AccessGrantResponse(
@@ -29,7 +36,14 @@ public record AccessGrantResponse(
                 grant.getStatus(),
                 grant.getGrantedAt(),
                 grant.getExpiresAt(),
-                grant.getRevokedAt()
+                grant.getRevokedAt(),
+                grant.getRevocationStatus(),
+                grant.getRevocationInitiatorType(),
+                grant.getRevocationRequestedByUserId(),
+                grant.getRevocationReason(),
+                grant.getRevocationTaskId(),
+                grant.getRevocationRequestedAt(),
+                grant.getRevocationAttempt()
         );
     }
 }

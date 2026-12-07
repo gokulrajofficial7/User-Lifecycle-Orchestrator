@@ -9,4 +9,5 @@ export { useToastStore, type ToastItem, type ToastVariant } from './toastStore';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { Skeleton, SkeletonText, type SkeletonProps, type SkeletonTextProps } from './Skeleton';
 export { SearchInput, type SearchInputProps } from './SearchInput';
+export { TiltSurface, type TiltSurfaceProps } from './TiltSurface';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';

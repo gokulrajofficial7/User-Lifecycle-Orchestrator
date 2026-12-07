@@ -52,9 +52,9 @@ export function ToastContainer() {
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium text-primary-text">{toast.title}</p>
+                <p className="text-[0.8125rem] font-medium text-primary-text">{toast.title}</p>
                 {toast.description && (
-                  <p className="mt-0.5 text-[12px] leading-[18px] text-secondary-text">
+                  <p className="mt-0.5 text-[0.8125rem] leading-[18px] text-secondary-text">
                     {toast.description}
                   </p>
                 )}

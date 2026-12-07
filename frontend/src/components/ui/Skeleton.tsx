@@ -11,7 +11,7 @@ export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={cn('animate-pulse rounded-sm bg-border-light/70', className)}
+      className={cn('bg-border-light/70 animate-pulse rounded-sm', className)}
     />
   );
 }

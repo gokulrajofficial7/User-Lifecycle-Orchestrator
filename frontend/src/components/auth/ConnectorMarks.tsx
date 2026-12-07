@@ -45,7 +45,7 @@ export function ConnectorMarks() {
       {CONNECTORS.map((connector) => (
         <li
           key={connector.name}
-          className="inline-flex items-center gap-2 rounded-sm border border-border-light bg-surface/90 px-3 py-1.5 text-[12px] font-medium text-primary-text shadow-xs"
+          className="bg-surface/90 inline-flex items-center gap-2 rounded-sm border border-border-light px-3 py-1.5 text-[0.8125rem] font-medium text-primary-text shadow-xs"
         >
           <span className="text-ink">{connector.renderIcon()}</span>
           <span>{connector.name}</span>

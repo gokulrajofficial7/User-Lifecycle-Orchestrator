@@ -32,6 +32,10 @@ function mapApprovalPill(status: ApprovalStatus): { pill: PillStatus; label: str
       return { pill: 'revoked', label: 'Expired' };
     case 'CANCELLED':
       return { pill: 'revoked', label: 'Cancelled' };
+    case 'WITHDRAWN':
+      return { pill: 'revoked', label: 'Withdrawn' };
+    case 'DECLINED':
+      return { pill: 'revoked', label: 'Declined' };
   }
 }
 
@@ -94,7 +98,7 @@ export function ApprovalsPage() {
       render: (row) => (
         <div>
           <p className="font-medium text-primary-text">{row.employeeName}</p>
-          <p className="text-[11px] text-secondary-text">{row.employeeEmail}</p>
+          <p className="text-[0.8125rem] text-secondary-text">{row.employeeEmail}</p>
         </div>
       ),
     },
@@ -102,7 +106,7 @@ export function ApprovalsPage() {
       key: 'action',
       header: 'Lifecycle',
       render: (row) => (
-        <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[11px] text-primary-text">
+        <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[0.8125rem] text-primary-text">
           {row.lifecycleAction} · v{row.planVersion}
         </span>
       ),
@@ -111,7 +115,7 @@ export function ApprovalsPage() {
       key: 'changes',
       header: 'Requested actions',
       render: (row) => (
-        <span className="font-mono text-[12px] tabular-nums text-secondary-text">
+        <span className="font-mono text-[0.8125rem] tabular-nums text-secondary-text">
           {row.plan?.actions.length ?? 0}
         </span>
       ),
@@ -128,7 +132,7 @@ export function ApprovalsPage() {
       key: 'expires',
       header: 'Expires',
       render: (row) => (
-        <span className="font-mono text-[11px] tabular-nums text-secondary-text">
+        <span className="font-mono text-[0.8125rem] tabular-nums text-secondary-text">
           {row.expiresAt ? row.expiresAt.slice(0, 19).replace('T', ' ') : '—'}
         </span>
       ),
@@ -141,10 +145,8 @@ export function ApprovalsPage() {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-primary-text">
-            Approvals
-          </h1>
-          <p className="mt-0.5 text-[12px] text-secondary-text">
+          <h1 className="text-[2rem] font-bold tracking-[-0.02em] text-primary-text">Approvals</h1>
+          <p className="mt-0.5 text-[0.8125rem] text-secondary-text">
             Review and decide pending lifecycle access plans before provisioning executes.
           </p>
         </div>
@@ -153,7 +155,7 @@ export function ApprovalsPage() {
           aria-label="Filter approvals by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as ApprovalStatus | '')}
-          className="h-8 rounded-sm border border-border-medium bg-surface px-2.5 text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="h-[2.5rem] rounded-sm border border-border-medium bg-surface px-2.5 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           <option value="">All statuses</option>
           <option value="PENDING">Pending</option>
@@ -167,7 +169,7 @@ export function ApprovalsPage() {
       {approvalsQuery.isError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-4 py-3 text-[12px] text-status-failed-text"
+          className="border-status-failed-dot/30 flex flex-wrap items-center justify-between gap-3 rounded-sm border bg-status-failed-bg px-4 py-3 text-[0.8125rem] text-status-failed-text"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -236,33 +238,33 @@ export function ApprovalsPage() {
                 status={mapApprovalPill(selected.status).pill}
                 label={mapApprovalPill(selected.status).label}
               />
-              <span className="font-mono text-[11px] text-secondary-text">
+              <span className="font-mono text-[0.8125rem] text-secondary-text">
                 Request #{selected.id}
               </span>
             </div>
 
             <div>
-              <h3 className="text-[12px] font-semibold text-primary-text">
+              <h3 className="text-[0.8125rem] font-semibold text-primary-text">
                 Requested access changes ({selected.plan?.actions.length ?? 0})
               </h3>
               <ul className="mt-2 divide-y divide-border-light rounded-sm border border-border-light">
                 {(selected.plan?.actions ?? []).map((act, idx) => (
-                  <li key={idx} className="px-3 py-2.5 text-[12px]">
+                  <li key={idx} className="px-3 py-2.5 text-[0.8125rem]">
                     <div className="flex items-center gap-2">
-                      <span className="rounded-sm bg-canvas px-2 py-0.5 font-mono text-[11px] font-medium text-primary-text">
+                      <span className="rounded-sm bg-canvas px-2 py-0.5 font-mono text-[0.8125rem] font-medium text-primary-text">
                         {act.app}
                       </span>
                       <span className="font-mono text-primary-text">{act.type}</span>
                     </div>
                     {act.params && Object.keys(act.params).length > 0 && (
-                      <p className="mt-1 font-mono text-[11px] text-secondary-text">
+                      <p className="mt-1 font-mono text-[0.8125rem] text-secondary-text">
                         {JSON.stringify(act.params)}
                       </p>
                     )}
                   </li>
                 ))}
                 {(selected.plan?.actions.length ?? 0) === 0 && (
-                  <li className="px-3 py-2.5 text-[12px] text-secondary-text">
+                  <li className="px-3 py-2.5 text-[0.8125rem] text-secondary-text">
                     No actions in plan.
                   </li>
                 )}
@@ -273,7 +275,7 @@ export function ApprovalsPage() {
               <div className="space-y-1">
                 <label
                   htmlFor="approval-reason"
-                  className="block text-[12px] font-medium text-primary-text"
+                  className="block text-[0.8125rem] font-medium text-primary-text"
                 >
                   Decision note (optional)
                 </label>
@@ -283,11 +285,11 @@ export function ApprovalsPage() {
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Optional justification recorded in the audit log"
-                  className="w-full rounded-sm border border-border-medium bg-surface p-2.5 text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                  className="w-full rounded-sm border border-border-medium bg-surface p-2.5 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
                 />
               </div>
             ) : (
-              <dl className="grid grid-cols-2 gap-3 rounded-sm border border-border-light bg-canvas p-3 text-[12px]">
+              <dl className="grid grid-cols-2 gap-3 rounded-sm border border-border-light bg-canvas p-3 text-[0.8125rem]">
                 <div>
                   <dt className="text-secondary-text">Decided by</dt>
                   <dd className="mt-0.5 font-medium text-primary-text">

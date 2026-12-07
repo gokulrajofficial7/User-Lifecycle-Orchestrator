@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ulo.audit.AuditService;
 import com.ulo.auth.AccessControlService;
+import com.ulo.auth.RecoveryEmailService;
 import com.ulo.auth.UserPrincipal;
 import com.ulo.common.exception.BadRequestException;
 import com.ulo.common.exception.ConflictException;
@@ -12,6 +13,7 @@ import com.ulo.common.exception.ResourceNotFoundException;
 import com.ulo.employees.Employee;
 import com.ulo.employees.EmployeeRepository;
 import com.ulo.employees.EmployeeStatus;
+import com.ulo.notifications.NotificationService;
 import com.ulo.policies.PolicyEvaluationService;
 import com.ulo.policies.PolicyRepository;
 import com.ulo.policies.PolicySimulationRequest;
@@ -21,6 +23,7 @@ import com.ulo.users.Role;
 import com.ulo.users.User;
 import com.ulo.users.UserRepository;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,6 +52,12 @@ public class ApprovalService {
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
     private final ObjectProvider<ProvisioningPlanDispatcher> planDispatcherProvider;
+    @Autowired(required = false)
+    private NotificationService notificationService;
+    @Autowired(required = false)
+    private RecoveryEmailService recoveryEmailService;
+    @Autowired(required = false)
+    private ObjectProvider<GrantRemovalApprovalHandler> grantRemovalHandlerProvider;
 
     public ApprovalService(ApprovalRequestRepository approvalRequestRepository,
                            EmployeeRepository employeeRepository,
@@ -136,6 +145,27 @@ public class ApprovalService {
                     )
             );
 
+            if (notificationService != null && employee.getManager() != null) {
+                notificationService.notifyUser(
+                        employee.getManager().getId(),
+                        "APPROVAL_PENDING",
+                        "Approval needed: " + employee.getName(),
+                        trigger.name() + " lifecycle plan v" + nextPlanVersion + " awaits your decision.",
+                        "APPROVAL",
+                        savedReq.getId(),
+                        "approval:pending:" + savedReq.getId()
+                );
+            }
+            if (recoveryEmailService != null && employee.getManager() != null) {
+                recoveryEmailService.sendLifecycleEmail(
+                        employee.getManager().getEmail(),
+                        "Orchestrator — Approval needed for " + employee.getName(),
+                        "Manager Approval Required",
+                        trigger.name() + " lifecycle plan v" + nextPlanVersion + " for " + employee.getName()
+                                + " (" + employee.getEmail() + ") is awaiting your review in Orchestrator."
+                );
+            }
+
             return new LifecycleTriggerResponse(
                     employee.getId(),
                     employee.getStatus(),
@@ -214,15 +244,26 @@ public class ApprovalService {
         approvalRequestRepository.save(req);
 
         Employee employee = req.getEmployee();
-        employee.setStatus(
-                req.getLifecycleAction() == PolicyTrigger.LEAVER
-                        ? EmployeeStatus.AUTO_REVOKING
-                        : EmployeeStatus.PROVISIONING
-        );
-        employeeRepository.save(employee);
+        int tasksCreated = 0;
+        if (req.getTargetGrantId() != null) {
+            GrantRemovalApprovalHandler handler = grantRemovalHandlerProvider != null
+                    ? grantRemovalHandlerProvider.getIfAvailable()
+                    : null;
+            if (handler != null) {
+                handler.onGrantRemovalApproved(req.getTargetGrantId(), req, principal);
+                tasksCreated = 1;
+            }
+        } else {
+            employee.setStatus(
+                    req.getLifecycleAction() == PolicyTrigger.LEAVER
+                            ? EmployeeStatus.AUTO_REVOKING
+                            : EmployeeStatus.PROVISIONING
+            );
+            employeeRepository.save(employee);
 
-        PolicySimulationResponse plan = deserializePlan(req.getPlanJson());
-        int tasksCreated = dispatchIfAvailable(employee, plan, req.getId(), principal.email());
+            PolicySimulationResponse plan = deserializePlan(req.getPlanJson());
+            tasksCreated = dispatchIfAvailable(employee, plan, req.getId(), principal.email());
+        }
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("approvalId", req.getId());
@@ -230,6 +271,23 @@ public class ApprovalService {
         payload.put("planVersion", req.getPlanVersion());
         payload.put("tasksCreated", tasksCreated);
         auditService.record(principal.email(), "APPROVAL_APPROVED", "APPROVAL_REQUEST", String.valueOf(req.getId()), payload);
+
+        if (notificationService != null) {
+            notificationService.notifyHrAdmins(
+                    "APPROVAL_APPROVED",
+                    "Approval approved: " + employee.getName(),
+                    req.getLifecycleAction().name() + " request approved by " + principal.name() + ".",
+                    "APPROVAL",
+                    req.getId(),
+                    "approval:approved:" + req.getId()
+            );
+        }
+        notifyHrAdminsByEmail(
+                "Orchestrator — Approval approved for " + employee.getName(),
+                "Lifecycle Approval Granted",
+                req.getLifecycleAction().name() + " request for " + employee.getName()
+                        + " (" + employee.getEmail() + ") was approved by " + principal.name() + "."
+        );
 
         return toResponse(req);
     }
@@ -251,12 +309,21 @@ public class ApprovalService {
         approvalRequestRepository.save(req);
 
         Employee employee = req.getEmployee();
-        employee.setStatus(
-                req.getLifecycleAction() == PolicyTrigger.MOVER
-                        ? EmployeeStatus.CHANGE_REQUIRES_REVIEW
-                        : EmployeeStatus.DRAFT
-        );
-        employeeRepository.save(employee);
+        if (req.getTargetGrantId() != null) {
+            GrantRemovalApprovalHandler handler = grantRemovalHandlerProvider != null
+                    ? grantRemovalHandlerProvider.getIfAvailable()
+                    : null;
+            if (handler != null) {
+                handler.onGrantRemovalRejected(req.getTargetGrantId(), req, principal);
+            }
+        } else {
+            employee.setStatus(
+                    req.getLifecycleAction() == PolicyTrigger.MOVER
+                            ? EmployeeStatus.CHANGE_REQUIRES_REVIEW
+                            : EmployeeStatus.DRAFT
+            );
+            employeeRepository.save(employee);
+        }
 
         auditService.record(
                 principal.email(),
@@ -264,6 +331,23 @@ public class ApprovalService {
                 "APPROVAL_REQUEST",
                 String.valueOf(req.getId()),
                 Map.of("approvalId", req.getId(), "employeeId", employee.getId(), "planVersion", req.getPlanVersion())
+        );
+
+        if (notificationService != null) {
+            notificationService.notifyHrAdmins(
+                    "APPROVAL_REJECTED",
+                    "Approval rejected: " + employee.getName(),
+                    req.getLifecycleAction().name() + " request rejected by " + principal.name() + ".",
+                    "EMPLOYEE",
+                    employee.getId(),
+                    "approval:rejected:" + req.getId()
+            );
+        }
+        notifyHrAdminsByEmail(
+                "Orchestrator — Approval rejected for " + employee.getName(),
+                "Lifecycle Approval Rejected",
+                req.getLifecycleAction().name() + " request for " + employee.getName()
+                        + " (" + employee.getEmail() + ") was rejected by " + principal.name() + "."
         );
 
         return toResponse(req);
@@ -400,6 +484,17 @@ public class ApprovalService {
             return HexFormat.of().formatHex(digest.digest(input.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 unavailable", ex);
+        }
+    }
+
+    private void notifyHrAdminsByEmail(String subject, String heading, String bodyText) {
+        if (recoveryEmailService == null || !recoveryEmailService.isConfigured()) {
+            return;
+        }
+        for (User admin : userRepository.findAllByRoleOrderByNameAsc(Role.HR_ADMIN)) {
+            if (admin.isActive()) {
+                recoveryEmailService.sendLifecycleEmail(admin.getEmail(), subject, heading, bodyText);
+            }
         }
     }
 

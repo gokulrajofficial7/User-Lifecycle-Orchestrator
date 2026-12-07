@@ -1,7 +1,14 @@
 import { apiFetch } from './client';
 import type { PolicySimulationResponseDto, PolicyTrigger } from './policies';
 
-export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED';
+export type ApprovalStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'WITHDRAWN'
+  | 'DECLINED';
 
 export interface ApprovalDto {
   id: number;

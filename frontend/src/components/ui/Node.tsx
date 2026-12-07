@@ -62,9 +62,9 @@ export function Node({
       <div className="min-w-0 flex-1 p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-[13px] font-semibold text-primary-text">{title}</p>
+            <p className="truncate text-[0.8125rem] font-semibold text-primary-text">{title}</p>
             {subtitle && (
-              <p className="mt-0.5 truncate text-[11px] text-secondary-text">{subtitle}</p>
+              <p className="mt-0.5 truncate text-[0.8125rem] text-secondary-text">{subtitle}</p>
             )}
           </div>
           <Pill status={status} />
@@ -74,10 +74,10 @@ export function Node({
             {meta.map((entry) => (
               <div
                 key={entry.label}
-                className="flex items-center justify-between gap-2 text-[11px]"
+                className="flex items-center justify-between gap-2 text-[0.8125rem]"
               >
                 <dt className="text-secondary-text">{entry.label}</dt>
-                <dd className="truncate font-mono text-[11px] tabular-nums text-primary-text">
+                <dd className="truncate font-mono text-[0.8125rem] tabular-nums text-primary-text">
                   {entry.value}
                 </dd>
               </div>

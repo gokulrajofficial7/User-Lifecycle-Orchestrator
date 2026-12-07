@@ -9,6 +9,7 @@ export interface IntegrationConfigDto {
   enabled: boolean;
   baseUrl: string | null;
   configuredViaEnv: boolean;
+  executionMode?: 'REAL' | 'SIMULATED' | 'UNCONFIGURED';
   healthStatus: IntegrationHealthStatus;
   lastHealthCheckAt: string | null;
   lastError: string | null;

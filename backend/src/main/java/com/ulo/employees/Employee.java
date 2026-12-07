@@ -60,6 +60,9 @@ public class Employee {
     @JoinColumn(name = "manager_id")
     private User manager;
 
+    @Column(name = "user_id", unique = true)
+    private Long userId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
     private EmployeeStatus status = EmployeeStatus.DRAFT;
@@ -135,6 +138,9 @@ public class Employee {
 
     public User getManager() { return manager; }
     public void setManager(User manager) { this.manager = manager; }
+
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
 
     public EmployeeStatus getStatus() { return status; }
     public void setStatus(EmployeeStatus status) { this.status = status; }

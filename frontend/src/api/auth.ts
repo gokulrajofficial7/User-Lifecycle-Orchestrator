@@ -91,6 +91,13 @@ export async function loginWithCredentials(payload: LoginRequest): Promise<Login
       );
     }
 
+    if (response.status >= 500 && !problem?.detail) {
+      throw new AuthApiError(
+        'Authentication service is unavailable. Ensure the backend server is running and try again.',
+        503,
+      );
+    }
+
     throw new AuthApiError(
       problem?.detail || `Authentication failed (${response.status}).`,
       response.status,
@@ -126,4 +133,105 @@ export async function fetchCurrentUser(accessToken: string): Promise<AuthUser> {
   }
 
   return (await response.json()) as AuthUser;
+}
+
+export interface GenericRecoveryResponse {
+  message: string;
+}
+
+export interface VerifyOtpResponse {
+  resetToken: string;
+  expiresInSeconds: number;
+}
+
+async function postAuthJson<T>(path: string, body: unknown, accessToken?: string): Promise<T> {
+  let response: Response;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+  };
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  try {
+    response = await fetch(`${getApiBaseUrl()}${path}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new AuthApiError(
+      'Unable to reach the authentication server. Check your connection and try again.',
+      0,
+    );
+  }
+
+  if (!response.ok) {
+    const problem = await parseProblemDetail(response);
+    if (response.status >= 500 && !problem?.detail) {
+      throw new AuthApiError(
+        'Authentication service is unavailable. Ensure the backend server is running and try again.',
+        503,
+      );
+    }
+    throw new AuthApiError(
+      problem?.detail || `Request failed (${response.status}).`,
+      response.status,
+    );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return (await response.json()) as T;
+}
+
+/**
+ * Revokes the current JWT token on the server via POST /api/v1/auth/logout.
+ * Best-effort: callers should still clear local session state if the token already expired.
+ */
+export async function logoutSession(accessToken: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${getApiBaseUrl()}/api/v1/auth/logout`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: 'application/json',
+      },
+    });
+  } catch {
+    throw new AuthApiError('Unable to reach the authentication server during logout.', 0);
+  }
+
+  if (!response.ok && response.status !== 204 && response.status !== 401) {
+    const problem = await parseProblemDetail(response);
+    throw new AuthApiError(problem?.detail || 'Logout failed.', response.status);
+  }
+}
+
+export function requestPasswordReset(email: string): Promise<GenericRecoveryResponse> {
+  return postAuthJson<GenericRecoveryResponse>('/api/v1/auth/forgot-password', { email });
+}
+
+export function resendPasswordResetOtp(email: string): Promise<GenericRecoveryResponse> {
+  return postAuthJson<GenericRecoveryResponse>('/api/v1/auth/resend-reset-otp', { email });
+}
+
+export function verifyPasswordResetOtp(email: string, otp: string): Promise<VerifyOtpResponse> {
+  return postAuthJson<VerifyOtpResponse>('/api/v1/auth/verify-reset-otp', { email, otp });
+}
+
+export function completePasswordReset(
+  resetToken: string,
+  newPassword: string,
+  confirmPassword: string,
+): Promise<GenericRecoveryResponse> {
+  return postAuthJson<GenericRecoveryResponse>('/api/v1/auth/reset-password', {
+    resetToken,
+    newPassword,
+    confirmPassword,
+  });
 }

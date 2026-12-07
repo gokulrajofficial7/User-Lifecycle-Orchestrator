@@ -60,7 +60,7 @@ export function Pill({ status, label, className }: PillProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 tracking-[0.01em]',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.8125rem] font-medium leading-4 tracking-[0.01em]',
         config.container,
         className,
       )}

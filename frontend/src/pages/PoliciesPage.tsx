@@ -58,7 +58,7 @@ export function PoliciesPage() {
       render: (p) => (
         <div>
           <p className="font-medium text-primary-text">{p.name}</p>
-          <p className="font-mono text-[11px] text-secondary-text">
+          <p className="font-mono text-[0.8125rem] text-secondary-text">
             v{p.version} · {p.actions.length} {p.actions.length === 1 ? 'action' : 'actions'}
           </p>
         </div>
@@ -68,7 +68,7 @@ export function PoliciesPage() {
       key: 'trigger',
       header: 'Trigger',
       render: (p) => (
-        <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[11px] text-primary-text">
+        <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[0.8125rem] text-primary-text">
           {p.trigger}
         </span>
       ),
@@ -150,10 +150,8 @@ export function PoliciesPage() {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-primary-text">
-            Policies
-          </h1>
-          <p className="mt-0.5 text-[12px] text-secondary-text">
+          <h1 className="text-[2rem] font-bold tracking-[-0.02em] text-primary-text">Policies</h1>
+          <p className="mt-0.5 text-[0.8125rem] text-secondary-text">
             Deterministic access rules evaluated for Joiner, Mover, and Leaver events.
           </p>
         </div>
@@ -185,7 +183,7 @@ export function PoliciesPage() {
           aria-selected={activeTab === 'list'}
           onClick={() => setTab('list')}
           className={cn(
-            'border-b-2 pb-2.5 text-[13px] font-medium transition-colors',
+            'border-b-2 pb-2.5 text-[0.8125rem] font-medium transition-colors',
             activeTab === 'list'
               ? 'border-status-syncing-text text-primary-text'
               : 'border-transparent text-secondary-text hover:text-primary-text',
@@ -199,7 +197,7 @@ export function PoliciesPage() {
           aria-selected={activeTab === 'simulate'}
           onClick={() => setTab('simulate')}
           className={cn(
-            'inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-[13px] font-medium transition-colors',
+            'inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-[0.8125rem] font-medium transition-colors',
             activeTab === 'simulate'
               ? 'border-status-syncing-text text-primary-text'
               : 'border-transparent text-secondary-text hover:text-primary-text',
@@ -215,7 +213,7 @@ export function PoliciesPage() {
           {policiesQuery.isError && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-4 py-3 text-[12px] text-status-failed-text"
+              className="border-status-failed-dot/30 flex flex-wrap items-center justify-between gap-3 rounded-sm border bg-status-failed-bg px-4 py-3 text-[0.8125rem] text-status-failed-text"
             >
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />

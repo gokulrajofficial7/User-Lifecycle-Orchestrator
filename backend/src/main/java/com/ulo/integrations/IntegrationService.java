@@ -128,6 +128,9 @@ public class IntegrationService {
     private IntegrationConfigResponse toResponse(PolicyApp system, IntegrationConfig cfg) {
         SystemConnector connector = connectorRouter.getConnector(system);
         boolean configuredViaEnv = connector != null && connector.isConfigured();
+        String executionMode = configuredViaEnv
+                ? "REAL"
+                : (connectorRouter.isSimulatedMode() ? "SIMULATED" : "UNCONFIGURED");
         List<String> capabilities = connector != null ? connector.supportedCapabilities() : List.of();
         if (cfg == null) {
             return new IntegrationConfigResponse(
@@ -135,6 +138,7 @@ public class IntegrationService {
                     false,
                     null,
                     configuredViaEnv,
+                    executionMode,
                     configuredViaEnv ? IntegrationHealthStatus.UNKNOWN : IntegrationHealthStatus.UNCONFIGURED,
                     null,
                     null,
@@ -146,6 +150,7 @@ public class IntegrationService {
                 cfg.isEnabled(),
                 cfg.getBaseUrl(),
                 configuredViaEnv,
+                executionMode,
                 cfg.getHealthStatus(),
                 cfg.getLastHealthCheckAt(),
                 cfg.getLastError(),

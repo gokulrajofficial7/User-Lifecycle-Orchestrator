@@ -26,6 +26,12 @@ public interface ProvisioningTaskRepository extends JpaRepository<ProvisioningTa
 
     List<ProvisioningTask> findAllByEmployeeIdAndStatusIn(Long employeeId, List<ProvisioningTaskStatus> statuses);
 
+    List<ProvisioningTask> findAllByApprovalRequestId(Long approvalRequestId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM ProvisioningTask t WHERE t.approvalRequest.id = :approvalRequestId")
+    List<ProvisioningTask> findAllByApprovalRequestIdForUpdate(@Param("approvalRequestId") Long approvalRequestId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT t FROM ProvisioningTask t

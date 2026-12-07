@@ -10,6 +10,7 @@ public record IntegrationConfigResponse(
         boolean enabled,
         String baseUrl,
         boolean configuredViaEnv,
+        String executionMode,
         IntegrationHealthStatus healthStatus,
         Instant lastHealthCheckAt,
         String lastError,

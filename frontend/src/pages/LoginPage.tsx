@@ -1,22 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertCircle, Eye, EyeOff } from 'lucide-react';
+import {
+  AlertCircle,
+  Clock,
+  Eye,
+  EyeOff,
+  Lock,
+  ShieldCheck,
+  Unplug,
+  UserCheck,
+} from 'lucide-react';
 import { AuthApiError, loginWithCredentials } from '@/api/auth';
+import { ForgotPasswordFlow } from '@/components/auth/ForgotPasswordFlow';
 import { OrchestratorLogo } from '@/components/brand/OrchestratorLogo';
 import { OrchestratorNetworkDiagram } from '@/components/brand/OrchestratorNetworkDiagram';
-import { Button } from '@/components/ui';
+import { UtilityBar } from '@/components/layout/UtilityBar';
+import { Button, TiltSurface } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { useAuthStore } from '@/stores/authStore';
-
-const REMEMBERED_EMAIL_KEY = 'ulo_remembered_email';
+import { getDefaultHomeRoute, useAuthStore } from '@/stores/authStore';
 
 const loginSchema = z.object({
   email: z.string().trim().min(1, 'Work email is required.').email('Enter a valid email address.'),
   password: z.string().min(1, 'Password is required.'),
-  rememberEmail: z.boolean().optional(),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -25,64 +33,102 @@ interface LocationState {
   from?: { pathname?: string };
 }
 
-function getRememberedEmail(): string {
-  try {
-    return window.localStorage.getItem(REMEMBERED_EMAIL_KEY) ?? '';
-  } catch {
-    return '';
-  }
+type ErrorKind = 'credentials' | 'rate_limit' | 'unreachable' | 'generic';
+
+interface LoginErrorState {
+  kind: ErrorKind;
+  title: string;
+  detail: string;
 }
 
 /**
- * Split-screen enterprise login page matching 01-login.png with real JWT authentication.
+ * Full-viewport fluid split-screen enterprise login page with real JWT authentication
+ * and distinct 401 / 429 / unreachable feedback states.
  */
 export function LoginPage() {
   const status = useAuthStore((s) => s.status);
+  const user = useAuthStore((s) => s.user);
+  const logoutNonce = useAuthStore((s) => s.logoutNonce);
   const setSession = useAuthStore((s) => s.setSession);
   const navigate = useNavigate();
   const location = useLocation();
-  const [serverError, setServerError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [serverError, setServerError] = useState<LoginErrorState | null>(null);
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
-
-  const initialEmail = getRememberedEmail();
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
 
   const {
     register,
     handleSubmit,
     setError,
+    getValues,
+    setValue,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: initialEmail,
+      email: '',
       password: '',
-      rememberEmail: Boolean(initialEmail),
     },
   });
 
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem('ulo_remembered_email');
+    } catch {
+      // Ignore storage access errors
+    }
+    if (status !== 'authenticated') {
+      reset({ email: '', password: '' });
+      formRef.current?.reset();
+      setShowPassword(false);
+      setServerError(null);
+      setRecoveryOpen(false);
+    }
+  }, [logoutNonce, status, reset]);
+
+  useEffect(() => {
+    if (rateLimitSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setRateLimitSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [rateLimitSeconds]);
+
   if (status === 'authenticated') {
-    const destination = (location.state as LocationState | null)?.from?.pathname || '/dashboard';
+    const rawFrom = (location.state as LocationState | null)?.from?.pathname;
+    const fallback = getDefaultHomeRoute(user?.role);
+    const destination =
+      rawFrom &&
+      ((user?.role === 'EMPLOYEE' && rawFrom.startsWith('/employee')) ||
+        (user?.role !== 'EMPLOYEE' && !rawFrom.startsWith('/employee')))
+        ? rawFrom
+        : fallback;
     return <Navigate to={destination} replace />;
   }
 
   const onSubmit = async (values: LoginFormValues) => {
+    if (rateLimitSeconds > 0) return;
     setServerError(null);
+
     try {
       const response = await loginWithCredentials({
         email: values.email,
         password: values.password,
       });
-      try {
-        if (values.rememberEmail) {
-          window.localStorage.setItem(REMEMBERED_EMAIL_KEY, values.email.trim());
-        } else {
-          window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
-        }
-      } catch {
-        // Ignore storage restrictions
-      }
       setSession(response.accessToken, response.user);
-      const destination = (location.state as LocationState | null)?.from?.pathname || '/dashboard';
+      reset({ email: '', password: '' });
+      formRef.current?.reset();
+      const rawFrom = (location.state as LocationState | null)?.from?.pathname;
+      const fallback = getDefaultHomeRoute(response.user.role);
+      const destination =
+        rawFrom &&
+        ((response.user.role === 'EMPLOYEE' && rawFrom.startsWith('/employee')) ||
+          (response.user.role !== 'EMPLOYEE' && !rawFrom.startsWith('/employee')))
+          ? rawFrom
+          : fallback;
       navigate(destination, { replace: true });
     } catch (error) {
       if (error instanceof AuthApiError) {
@@ -93,183 +139,312 @@ export function LoginPage() {
             }
           }
         }
-        setServerError(error.message);
+        if (error.status === 0 || error.status >= 502) {
+          setServerError({
+            kind: 'unreachable',
+            title: 'Cannot reach the server',
+            detail: 'Check that the backend is running, then try again.',
+          });
+        } else if (error.status === 429) {
+          setRateLimitSeconds(60);
+          setServerError({
+            kind: 'rate_limit',
+            title: 'Too many sign-in attempts',
+            detail: 'Wait 60 seconds, then try again.',
+          });
+        } else if (error.status === 401) {
+          setServerError({
+            kind: 'credentials',
+            title: 'Invalid credentials',
+            detail: 'Check your email and password and try again.',
+          });
+        } else {
+          setServerError({
+            kind: 'generic',
+            title: 'Sign-in failed',
+            detail: error.message,
+          });
+        }
         return;
       }
-      setServerError('Unexpected error while signing in.');
+      setServerError({
+        kind: 'generic',
+        title: 'Sign-in failed',
+        detail: 'Unexpected error while signing in.',
+      });
     }
   };
 
+  const isRateLimited = rateLimitSeconds > 0;
+  const hasCredentialError = serverError?.kind === 'credentials';
+
   return (
-    <div className="grid min-h-screen bg-surface lg:grid-cols-12">
-      {/* Left Hero Panel (Desktop) & Compact Top Brand Header (Mobile/Tablet) */}
-      <section
-        aria-label="Platform overview"
-        className="relative flex flex-col justify-between overflow-hidden border-b border-border-light bg-canvas px-6 py-7 sm:px-10 sm:py-9 lg:col-span-6 lg:border-b-0 lg:border-r lg:px-14 lg:py-12 xl:col-span-7"
-      >
-        <div aria-hidden="true" className="dot-grid-masked pointer-events-none absolute inset-0" />
+    <div className="flex min-h-[100svh] min-h-screen flex-col bg-canvas text-primary-text">
+      <UtilityBar alignContainer />
 
-        <div className="relative z-10 mx-auto w-full max-w-[540px]">
-          <Link
-            to="/"
-            className="inline-flex min-h-[24px] items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal focus-visible:ring-offset-2"
-          >
-            <OrchestratorLogo size={28} />
-          </Link>
-        </div>
+      <div className="grid flex-1 lg:grid-cols-12">
+        {/* Left Hero Panel */}
+        <section
+          aria-label="Platform overview"
+          className="relative flex flex-col justify-between overflow-hidden border-b border-border-light bg-sunken px-[clamp(1.5rem,5vw,5rem)] py-[2.5rem] lg:col-span-6 lg:border-b-0 lg:border-r lg:py-[3rem]"
+        >
+          <div
+            aria-hidden="true"
+            className="dot-grid-masked pointer-events-none absolute inset-0"
+          />
 
-        <div className="relative z-10 mx-auto my-6 w-full max-w-[540px] space-y-4 lg:my-8 lg:space-y-6">
-          <h1 className="font-serif text-[34px] font-normal leading-[1.08] tracking-[-0.02em] text-primary-text sm:text-[44px] lg:text-[52px]">
-            Every identity. Accounted for.
-          </h1>
-          <p className="max-w-[48ch] text-[14px] leading-[22px] text-text-soft sm:text-[15px] lg:text-[16px] lg:leading-[25px]">
-            Orchestrator turns HR changes into access changes. Joiners are provisioned, movers are
-            re-scoped, leavers are revoked, and every step is written to a tamper-evident audit log.
-          </p>
-          <div className="hidden pt-2 lg:block">
-            <OrchestratorNetworkDiagram
-              compact
-              showSubtitles={false}
-              className="my-2 max-w-[440px]"
-            />
-          </div>
-        </div>
-
-        <p className="relative z-10 mx-auto hidden w-full max-w-[540px] text-[13px] text-secondary-text lg:block">
-          Every access decision is recorded in a hash-chained audit log.
-        </p>
-      </section>
-
-      {/* Right Sign-In Form Panel */}
-      <main className="flex items-center justify-center bg-surface px-5 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-12 lg:col-span-6 lg:px-12 xl:col-span-5">
-        <div className="w-full max-w-[400px] space-y-6">
-          <div className="space-y-1.5">
-            <h2 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.02em] text-primary-text sm:text-[24px]">
-              Sign in
-            </h2>
-            <p className="text-sm text-text-soft">Use your work email to continue.</p>
-          </div>
-
-          {serverError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-sm border border-status-failed-dot/40 bg-status-failed-bg px-3.5 py-3 text-[13px] leading-[19px] text-status-failed-text"
+          <div className="relative z-10 w-full">
+            <Link
+              to="/"
+              className="inline-flex items-center rounded-[0.5rem] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-teal-soft"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{serverError}</span>
-            </div>
-          )}
+              <OrchestratorLogo size={48} />
+            </Link>
+          </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-email"
-                className="block text-[13px] font-medium text-primary-text"
-              >
-                Work email
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                disabled={isSubmitting}
-                placeholder="name@company.com"
-                aria-invalid={Boolean(errors.email)}
-                aria-describedby={errors.email ? 'login-email-error' : undefined}
-                className={cn(
-                  'h-11 w-full rounded-sm border bg-surface px-3.5 text-sm text-primary-text placeholder:text-secondary-text',
-                  'hover:border-border-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
-                  'disabled:cursor-not-allowed disabled:opacity-50',
-                  errors.email ? 'border-status-failed-dot' : 'border-border-control',
+          <div className="relative z-10 my-[2rem] w-full space-y-[1.25rem]">
+            <h1 className="text-[2.25rem] font-bold leading-[1.04] tracking-[-0.02em] text-primary-text sm:text-[2.75rem] lg:text-[3.25rem]">
+              Every identity.
+              <br />
+              Accounted for.
+            </h1>
+            <p className="max-w-[34rem] text-[1.0625rem] leading-[1.55] text-text-soft lg:text-[1.125rem]">
+              Orchestrator turns HR changes into access changes. Joiners are provisioned, movers are
+              re-scoped, leavers are revoked, and every step is written to a tamper-evident audit
+              log.
+            </p>
+            <div className="hidden pt-[0.5rem] lg:block">
+              <TiltSurface maxTiltDeg={2.5} className="w-full max-w-[34rem]">
+                <OrchestratorNetworkDiagram compact showSubtitles={false} />
+              </TiltSurface>
+            </div>
+          </div>
+
+          <ul className="relative z-10 hidden space-y-[0.5rem] text-[0.9375rem] text-text-soft lg:block">
+            <li className="flex items-center gap-[0.625rem]">
+              <ShieldCheck
+                className="h-[1.125rem] w-[1.125rem] text-accent-teal"
+                aria-hidden="true"
+              />
+              <span>Every access decision is recorded in a SHA-256 hash-chained audit log.</span>
+            </li>
+            <li className="flex items-center gap-[0.625rem]">
+              <UserCheck
+                className="h-[1.125rem] w-[1.125rem] text-accent-teal"
+                aria-hidden="true"
+              />
+              <span>Role-separated workspace for HR admins, managers, and employees.</span>
+            </li>
+          </ul>
+        </section>
+
+        {/* Right Sign-In Card Panel */}
+        <main className="flex items-center justify-center bg-canvas px-[1.5rem] py-[2.5rem] pb-[max(2rem,env(safe-area-inset-bottom))] lg:col-span-6 lg:px-[3rem]">
+          <div className="w-full max-w-[36rem] rounded-[0.75rem] border border-border-light bg-surface p-[2rem] shadow-md sm:p-[2.5rem]">
+            {recoveryOpen ? (
+              <ForgotPasswordFlow
+                initialEmail={getValues('email')}
+                onBackToLogin={(updatedEmail) => {
+                  setRecoveryOpen(false);
+                  if (updatedEmail) {
+                    setValue('email', updatedEmail);
+                  }
+                }}
+              />
+            ) : (
+              <>
+                <div className="space-y-[0.375rem]">
+                  <h2 className="text-[2rem] font-bold leading-[1.2] tracking-[-0.02em] text-primary-text">
+                    Sign in
+                  </h2>
+                  <p className="text-[0.9375rem] text-text-soft">
+                    Use your work email to continue.
+                  </p>
+                </div>
+
+                {serverError && (
+                  <div
+                    role="alert"
+                    className={cn(
+                      'mt-[1.25rem] flex items-start gap-[0.75rem] rounded-[0.5rem] border px-[1rem] py-[0.875rem] text-[0.9375rem]',
+                      serverError.kind === 'rate_limit'
+                        ? 'border-status-pending-dot/50 bg-status-pending-bg text-status-pending-text'
+                        : 'border-status-failed-dot/40 bg-status-failed-bg text-status-failed-text',
+                    )}
+                  >
+                    {serverError.kind === 'rate_limit' ? (
+                      <Clock
+                        className="mt-[0.125rem] h-[1.125rem] w-[1.125rem] shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : serverError.kind === 'unreachable' ? (
+                      <Unplug
+                        className="mt-[0.125rem] h-[1.125rem] w-[1.125rem] shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <AlertCircle
+                        className="mt-[0.125rem] h-[1.125rem] w-[1.125rem] shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-semibold">{serverError.title}</p>
+                      <p className="text-[0.8125rem] opacity-90">
+                        {serverError.kind === 'rate_limit' && isRateLimited
+                          ? `Wait ${rateLimitSeconds} seconds, then try again.`
+                          : serverError.detail}
+                      </p>
+                    </div>
+                  </div>
                 )}
-                {...register('email')}
-              />
-              {errors.email && (
-                <p
-                  id="login-email-error"
-                  aria-live="polite"
-                  className="text-xs text-status-failed-text"
+
+                <form
+                  ref={formRef}
+                  key={logoutNonce}
+                  onSubmit={handleSubmit(onSubmit)}
+                  noValidate
+                  autoComplete="on"
+                  className="mt-[1.5rem] space-y-[1.25rem]"
                 >
-                  {errors.email.message}
-                </p>
-              )}
-            </div>
+                  <div className="space-y-[0.375rem]">
+                    <label
+                      htmlFor="login-email"
+                      className="block text-[0.875rem] font-semibold text-primary-text"
+                    >
+                      Work email
+                    </label>
+                    <input
+                      id="login-email"
+                      type="email"
+                      autoComplete="username"
+                      disabled={isSubmitting || isRateLimited}
+                      placeholder="name@company.com"
+                      aria-invalid={Boolean(errors.email || hasCredentialError)}
+                      aria-describedby={errors.email ? 'login-email-error' : undefined}
+                      className={cn(
+                        'h-[3.375rem] w-full rounded-[0.5rem] border bg-surface px-[1rem] text-[1rem] text-primary-text placeholder:text-secondary-text',
+                        'hover:border-primary-text/50 focus-visible:border-accent-teal focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-teal-soft',
+                        'disabled:cursor-not-allowed disabled:opacity-50',
+                        errors.email || hasCredentialError
+                          ? 'border-[#B91C1C]'
+                          : 'border-border-medium',
+                      )}
+                      {...register('email')}
+                    />
+                    {errors.email && (
+                      <p
+                        id="login-email-error"
+                        aria-live="polite"
+                        className="text-[0.8125rem] font-semibold text-status-failed-text"
+                      >
+                        {errors.email.message}
+                      </p>
+                    )}
+                  </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="login-password"
-                className="block text-[13px] font-medium text-primary-text"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  disabled={isSubmitting}
-                  placeholder="Enter your password"
-                  aria-invalid={Boolean(errors.password)}
-                  aria-describedby={errors.password ? 'login-password-error' : undefined}
-                  className={cn(
-                    'h-11 w-full rounded-sm border bg-surface pl-3.5 pr-11 text-sm text-primary-text placeholder:text-secondary-text',
-                    'hover:border-border-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
-                    'disabled:cursor-not-allowed disabled:opacity-50',
-                    errors.password ? 'border-status-failed-dot' : 'border-border-control',
-                  )}
-                  {...register('password')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-sm text-secondary-text hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Eye className="h-4 w-4" aria-hidden="true" />
-                  )}
-                </button>
-              </div>
-              {errors.password && (
-                <p
-                  id="login-password-error"
-                  aria-live="polite"
-                  className="text-xs text-status-failed-text"
-                >
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
+                  <div className="space-y-[0.375rem]">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="login-password"
+                        className="block text-[0.875rem] font-semibold text-primary-text"
+                      >
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setServerError(null);
+                          setRecoveryOpen(true);
+                        }}
+                        className="rounded text-[0.8125rem] font-semibold text-accent-teal hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-soft"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        disabled={isSubmitting || isRateLimited}
+                        placeholder="Enter your password"
+                        aria-invalid={Boolean(errors.password || hasCredentialError)}
+                        aria-describedby={errors.password ? 'login-password-error' : undefined}
+                        className={cn(
+                          'h-[3.375rem] w-full rounded-[0.5rem] border bg-surface pl-[1rem] pr-[3rem] text-[1rem] text-primary-text placeholder:text-secondary-text',
+                          'hover:border-primary-text/50 focus-visible:border-accent-teal focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-teal-soft',
+                          'disabled:cursor-not-allowed disabled:opacity-50',
+                          errors.password || hasCredentialError
+                            ? 'border-[#B91C1C]'
+                            : 'border-border-medium',
+                        )}
+                        {...register('password')}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-[0.375rem] top-1/2 flex h-[2.5rem] w-[2.5rem] -translate-y-1/2 items-center justify-center rounded-[0.5rem] text-secondary-text hover:text-primary-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-teal-soft"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                    {errors.password && (
+                      <p
+                        id="login-password-error"
+                        aria-live="polite"
+                        className="text-[0.8125rem] font-semibold text-status-failed-text"
+                      >
+                        {errors.password.message}
+                      </p>
+                    )}
+                  </div>
 
-            <label className="flex min-h-[24px] cursor-pointer items-center gap-2.5 py-1 text-[13px] text-primary-text">
-              <input
-                type="checkbox"
-                disabled={isSubmitting}
-                className="h-4 w-4 rounded border-border-control accent-accent-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal focus-visible:ring-offset-2"
-                {...register('rememberEmail')}
-              />
-              <span>Remember my email</span>
-            </label>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    magnetic
+                    isLoading={isSubmitting}
+                    disabled={isRateLimited}
+                    className="h-[3.5rem] w-full text-[1rem] font-semibold"
+                  >
+                    {isRateLimited
+                      ? `Try again in ${rateLimitSeconds}s`
+                      : isSubmitting
+                        ? 'Signing in...'
+                        : 'Sign in'}
+                  </Button>
+                </form>
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              isLoading={isSubmitting}
-              className="w-full"
-            >
-              {isSubmitting ? 'Signing in...' : 'Sign in'}
-            </Button>
-          </form>
-
-          <div className="space-y-1.5 border-t border-border-light pt-4 text-[13px] leading-[19px] text-secondary-text">
-            <p>Employees don&apos;t sign in here. Access is for HR admins and managers.</p>
-            <p>Your session ends when you close this tab.</p>
+                <div className="mt-[1.5rem] space-y-[0.5rem] border-t border-border-light pt-[1.25rem] text-[0.8125rem] text-secondary-text">
+                  <p className="flex items-center gap-[0.5rem]">
+                    <UserCheck
+                      className="h-[1rem] w-[1rem] shrink-0 text-accent-teal"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      Role-isolated console for HR admins, managers, and employees.
+                    </span>
+                  </p>
+                  <p className="flex items-center gap-[0.5rem]">
+                    <Lock
+                      className="h-[1rem] w-[1rem] shrink-0 text-accent-teal"
+                      aria-hidden="true"
+                    />
+                    <span>Your session ends when you close this tab.</span>
+                  </p>
+                </div>
+              </>
+            )}
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

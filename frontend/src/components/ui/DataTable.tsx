@@ -78,7 +78,7 @@ export function DataTable<T>({
       >
         <div className="space-y-3 p-4">
           {Array.from({ length: 5 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-8 w-full" />
+            <Skeleton key={idx} className="h-[2.5rem] w-full" />
           ))}
         </div>
       </div>
@@ -124,7 +124,7 @@ export function DataTable<T>({
                   aria-sort={ariaSort}
                   style={col.width ? { width: col.width } : undefined}
                   className={cn(
-                    'px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-secondary-text',
+                    'h-[3rem] px-[1.25rem] text-[0.8125rem] font-semibold text-text-soft',
                     col.align === 'right' && 'text-right',
                   )}
                 >
@@ -133,7 +133,7 @@ export function DataTable<T>({
                       type="button"
                       onClick={() => toggleSort(col.key)}
                       className={cn(
-                        'inline-flex items-center gap-1 rounded-sm hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
+                        'inline-flex items-center gap-1 rounded-sm transition-colors duration-fast ease-standard hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                         col.align === 'right' && 'flex-row-reverse',
                       )}
                     >
@@ -175,18 +175,18 @@ export function DataTable<T>({
                     : undefined
                 }
                 className={cn(
-                  'transition-colors',
+                  'transition-colors duration-fast ease-standard',
                   clickable &&
-                    'cursor-pointer hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink',
+                    'cursor-pointer hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-teal',
                 )}
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
                     className={cn(
-                      'px-4 py-2.5 text-[13px] text-primary-text',
+                      'px-[1.25rem] py-[1rem] text-[0.9375rem] text-primary-text',
                       col.align === 'right' && 'text-right',
-                      col.mono && 'font-mono text-[12px] tabular-nums',
+                      col.mono && 'font-mono text-[0.8125rem] tabular-nums',
                     )}
                   >
                     {col.render(row)}

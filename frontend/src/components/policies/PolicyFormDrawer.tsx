@@ -240,7 +240,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
         {errorMsg && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-3 py-2.5 text-[12px] text-status-failed-text"
+            className="border-status-failed-dot/30 flex items-start gap-2 rounded-sm border bg-status-failed-bg px-3 py-2.5 text-[0.8125rem] text-status-failed-text"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{errorMsg}</span>
@@ -249,7 +249,10 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2">
-            <label htmlFor="pol-name" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="pol-name"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Policy name
             </label>
             <input
@@ -258,14 +261,14 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Engineering Joiner Baseline"
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             />
           </div>
 
           <div className="space-y-1">
             <label
               htmlFor="pol-trigger"
-              className="block text-[12px] font-medium text-primary-text"
+              className="block text-[0.8125rem] font-medium text-primary-text"
             >
               Trigger
             </label>
@@ -273,7 +276,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
               id="pol-trigger"
               value={trigger}
               onChange={(e) => setTrigger(e.target.value as PolicyTrigger)}
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             >
               <option value="JOINER">JOINER</option>
               <option value="MOVER">MOVER</option>
@@ -284,7 +287,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
           <div className="space-y-1">
             <label
               htmlFor="pol-priority"
-              className="block text-[12px] font-medium text-primary-text"
+              className="block text-[0.8125rem] font-medium text-primary-text"
             >
               Priority
             </label>
@@ -294,12 +297,15 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
               min={0}
               value={priority}
               onChange={(e) => setPriority(e.target.value)}
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             />
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="pol-expiry" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="pol-expiry"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Default expiry (days)
             </label>
             <input
@@ -309,14 +315,14 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
               value={defaultExpiryDays}
               onChange={(e) => setDefaultExpiryDays(e.target.value)}
               placeholder="Optional"
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             />
           </div>
 
           <div className="space-y-1">
             <label
               htmlFor="pol-approver"
-              className="block text-[12px] font-medium text-primary-text"
+              className="block text-[0.8125rem] font-medium text-primary-text"
             >
               Approver
             </label>
@@ -325,12 +331,12 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
               type="text"
               value={approver}
               onChange={(e) => setApprover(e.target.value)}
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             />
           </div>
 
           <div className="flex items-center gap-6 sm:col-span-2">
-            <label className="flex cursor-pointer items-center gap-2 text-[12px] text-primary-text">
+            <label className="flex cursor-pointer items-center gap-2 text-[0.8125rem] text-primary-text">
               <input
                 type="checkbox"
                 checked={requiresApproval}
@@ -340,7 +346,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
               <span>Requires approval</span>
             </label>
 
-            <label className="flex cursor-pointer items-center gap-2 text-[12px] text-primary-text">
+            <label className="flex cursor-pointer items-center gap-2 text-[0.8125rem] text-primary-text">
               <input
                 type="checkbox"
                 checked={enabled}
@@ -355,7 +361,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
         {/* Conditions */}
         <div className="space-y-2.5 border-t border-border-light pt-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-[12px] font-semibold text-primary-text">Conditions</h3>
+            <h3 className="text-[0.8125rem] font-semibold text-primary-text">Conditions</h3>
             <Button
               type="button"
               variant="secondary"
@@ -373,7 +379,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
           </div>
 
           {conditions.length === 0 && (
-            <p className="text-[12px] text-secondary-text">
+            <p className="text-[0.8125rem] text-secondary-text">
               Empty conditions match all subjects for this trigger.
             </p>
           )}
@@ -393,7 +399,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                     ),
                   )
                 }
-                className="col-span-2 h-8 rounded-sm border border-border-medium bg-surface px-1.5 text-[11px]"
+                className="col-span-2 h-[2.5rem] rounded-sm border border-border-medium bg-surface px-1.5 text-[0.8125rem]"
               >
                 <option value="all">ALL</option>
                 <option value="any">ANY</option>
@@ -409,7 +415,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                     ),
                   )
                 }
-                className="col-span-3 h-8 rounded-sm border border-border-medium bg-surface px-1.5 text-[11px]"
+                className="col-span-3 h-[2.5rem] rounded-sm border border-border-medium bg-surface px-1.5 text-[0.8125rem]"
               >
                 <option value="department">department</option>
                 <option value="role">role</option>
@@ -427,7 +433,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                     ),
                   )
                 }
-                className="col-span-2 h-8 rounded-sm border border-border-medium bg-surface px-1.5 text-[11px]"
+                className="col-span-2 h-[2.5rem] rounded-sm border border-border-medium bg-surface px-1.5 text-[0.8125rem]"
               >
                 <option value="EQ">EQ</option>
                 <option value="NEQ">NEQ</option>
@@ -445,14 +451,14 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                   )
                 }
                 placeholder={cond.op === 'IN' ? 'A, B' : 'Value'}
-                className="col-span-4 h-8 rounded-sm border border-border-medium bg-surface px-2 text-[12px]"
+                className="col-span-4 h-[2.5rem] rounded-sm border border-border-medium bg-surface px-2 text-[0.8125rem]"
               />
 
               <button
                 type="button"
                 aria-label={`Remove condition ${idx + 1}`}
                 onClick={() => setConditions((prev) => prev.filter((_, i) => i !== idx))}
-                className="col-span-1 inline-flex h-8 items-center justify-center rounded-sm text-secondary-text hover:text-status-failed-text"
+                className="col-span-1 inline-flex h-[2.5rem] items-center justify-center rounded-sm text-secondary-text hover:text-status-failed-text"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -463,7 +469,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
         {/* Actions */}
         <div className="space-y-2.5 border-t border-border-light pt-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-[12px] font-semibold text-primary-text">Actions</h3>
+            <h3 className="text-[0.8125rem] font-semibold text-primary-text">Actions</h3>
             <Button
               type="button"
               variant="secondary"
@@ -495,7 +501,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                     ),
                   )
                 }
-                className="col-span-3 h-8 rounded-sm border border-border-medium bg-surface px-1.5 text-[11px]"
+                className="col-span-3 h-[2.5rem] rounded-sm border border-border-medium bg-surface px-1.5 text-[0.8125rem]"
               >
                 <option value="GITHUB">GITHUB</option>
                 <option value="DISCORD">DISCORD</option>
@@ -516,7 +522,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                     ),
                   );
                 }}
-                className="col-span-4 h-8 rounded-sm border border-border-medium bg-surface px-1.5 text-[11px]"
+                className="col-span-4 h-[2.5rem] rounded-sm border border-border-medium bg-surface px-1.5 text-[0.8125rem]"
               >
                 <option value="ADD_TO_TEAM">ADD_TO_TEAM</option>
                 <option value="REMOVE_FROM_TEAM">REMOVE_FROM_TEAM</option>
@@ -537,7 +543,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                   )
                 }
                 placeholder={act.paramKey || 'optional'}
-                className="col-span-4 h-8 rounded-sm border border-border-medium bg-surface px-2 font-mono text-[11px]"
+                className="col-span-4 h-[2.5rem] rounded-sm border border-border-medium bg-surface px-2 font-mono text-[0.8125rem]"
               />
 
               <button
@@ -545,7 +551,7 @@ export function PolicyFormDrawer({ open, policy, onClose }: PolicyFormDrawerProp
                 aria-label={`Remove action ${idx + 1}`}
                 disabled={actions.length <= 1}
                 onClick={() => setActions((prev) => prev.filter((_, i) => i !== idx))}
-                className="col-span-1 inline-flex h-8 items-center justify-center rounded-sm text-secondary-text hover:text-status-failed-text disabled:opacity-40"
+                className="col-span-1 inline-flex h-[2.5rem] items-center justify-center rounded-sm text-secondary-text hover:text-status-failed-text disabled:opacity-40"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

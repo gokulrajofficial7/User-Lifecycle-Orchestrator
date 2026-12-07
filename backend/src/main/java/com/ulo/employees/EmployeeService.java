@@ -60,12 +60,14 @@ public class EmployeeService {
             EmployeeStatus status,
             String department,
             EmploymentType employmentType,
+            String location,
+            Long requestedManagerId,
             Pageable pageable,
             UserPrincipal principal
     ) {
-        Long scopedManagerId = principal.role() == Role.MANAGER ? principal.id() : null;
+        Long scopedManagerId = principal.role() == Role.MANAGER ? principal.id() : requestedManagerId;
         Specification<Employee> spec = EmployeeSpecifications.withFilters(
-                search, status, department, employmentType, scopedManagerId
+                search, status, department, employmentType, location, scopedManagerId
         );
         Page<EmployeeResponse> page = employeeRepository.findAll(spec, pageable).map(EmployeeResponse::from);
         return PagedResponse.from(page);

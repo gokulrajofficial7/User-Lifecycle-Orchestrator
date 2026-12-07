@@ -56,7 +56,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: Dra
             exit={{ opacity: 0 }}
             transition={shouldReduceMotion ? REDUCED_TRANSITION : { duration: 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-ink/25"
+            className="bg-ink/25 fixed inset-0"
             aria-hidden="true"
           />
           <motion.aside
@@ -71,11 +71,13 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: Dra
           >
             <header className="flex items-start justify-between gap-4 border-b border-border-light px-5 py-4">
               <div className="min-w-0">
-                <h2 id={titleId} className="truncate text-[15px] font-semibold text-primary-text">
+                <h2 id={titleId} className="truncate text-[1.125rem] font-bold text-primary-text">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="mt-0.5 truncate text-[12px] text-secondary-text">{subtitle}</p>
+                  <p className="mt-[0.125rem] truncate text-[0.875rem] text-secondary-text">
+                    {subtitle}
+                  </p>
                 )}
               </div>
               <button
@@ -83,7 +85,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: Dra
                 type="button"
                 onClick={onClose}
                 aria-label="Close drawer"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
+                className="inline-flex h-[2.5rem] w-8 shrink-0 items-center justify-center rounded-sm text-secondary-text hover:bg-canvas hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

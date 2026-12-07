@@ -10,7 +10,15 @@ import {
   type IntegrationHealthStatus,
 } from '@/api/integrations';
 import type { PolicyApp } from '@/api/policies';
-import { Button, Drawer, EmptyState, Pill, useToastStore, type PillStatus } from '@/components/ui';
+import {
+  Button,
+  Drawer,
+  EmptyState,
+  Pill,
+  TiltSurface,
+  useToastStore,
+  type PillStatus,
+} from '@/components/ui';
 import { useAuthStore } from '@/stores/authStore';
 
 function mapHealthPill(status: IntegrationHealthStatus): { pill: PillStatus; label: string } {
@@ -104,9 +112,7 @@ export function IntegrationsPage() {
   if (!isHrAdmin) {
     return (
       <div className="space-y-4">
-        <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-primary-text">
-          Integrations
-        </h1>
+        <h1 className="text-[2rem] font-bold tracking-[-0.02em] text-primary-text">Integrations</h1>
         <EmptyState
           icon={<ShieldAlert className="h-5 w-5" />}
           title="HR_ADMIN access required"
@@ -121,10 +127,8 @@ export function IntegrationsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[20px] font-semibold tracking-[-0.02em] text-primary-text">
-          Integrations
-        </h1>
-        <p className="mt-0.5 text-[12px] text-secondary-text">
+        <h1 className="text-[2rem] font-bold tracking-[-0.02em] text-primary-text">Integrations</h1>
+        <p className="mt-0.5 text-[0.8125rem] text-secondary-text">
           Configure non-secret connector endpoints and verify provider health. Credentials are read
           from server environment variables only.
         </p>
@@ -133,7 +137,7 @@ export function IntegrationsPage() {
       {integrationsQuery.isError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-4 py-3 text-[12px] text-status-failed-text"
+          className="border-status-failed-dot/30 flex flex-wrap items-center justify-between gap-3 rounded-sm border bg-status-failed-bg px-4 py-3 text-[0.8125rem] text-status-failed-text"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -152,82 +156,85 @@ export function IntegrationsPage() {
         {items.map((item) => {
           const health = mapHealthPill(item.healthStatus);
           return (
-            <section
-              key={item.systemName}
-              className="flex flex-col justify-between rounded-md border border-border-light bg-surface p-5 shadow-xs"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-border-light bg-canvas text-ink">
-                      <Plug className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h2 className="text-[14px] font-semibold text-primary-text">
-                        {item.systemName}
-                      </h2>
-                      <p className="font-mono text-[11px] text-secondary-text">
-                        {item.configuredViaEnv
-                          ? 'Env credentials present'
-                          : 'Env credentials missing'}
-                      </p>
+            <TiltSurface key={item.systemName} maxTiltDeg={1.8} className="h-full">
+              <section className="flex h-full flex-col justify-between rounded-md border border-border-light bg-surface p-5 shadow-xs transition-[border-color,box-shadow] duration-fast ease-standard hover:border-border-medium hover:shadow-sm">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-[2.5rem] w-8 items-center justify-center rounded-sm border border-border-light bg-canvas text-ink">
+                        <Plug className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2 className="text-[0.875rem] font-semibold text-primary-text">
+                          {item.systemName}
+                        </h2>
+                        <p className="font-mono text-[0.8125rem] text-secondary-text">
+                          {item.executionMode === 'REAL'
+                            ? 'Real provider (env configured)'
+                            : item.executionMode === 'SIMULATED'
+                              ? 'Simulated (local demo mode)'
+                              : item.configuredViaEnv
+                                ? 'Env credentials present'
+                                : 'Unconfigured (env missing)'}
+                        </p>
+                      </div>
                     </div>
+                    <Pill status={health.pill} label={health.label} />
                   </div>
-                  <Pill status={health.pill} label={health.label} />
-                </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {item.capabilities.map((cap) => (
-                    <span
-                      key={cap}
-                      className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[10px] text-secondary-text"
-                    >
-                      {cap}
-                    </span>
-                  ))}
-                </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {item.capabilities.map((cap) => (
+                      <span
+                        key={cap}
+                        className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[0.8125rem] text-secondary-text"
+                      >
+                        {cap}
+                      </span>
+                    ))}
+                  </div>
 
-                {item.lastError && (
-                  <p className="rounded-sm bg-status-failed-bg px-2.5 py-1.5 text-[11px] text-status-failed-text">
-                    {item.lastError}
+                  {item.lastError && (
+                    <p className="rounded-sm bg-status-failed-bg px-2.5 py-1.5 text-[0.8125rem] text-status-failed-text">
+                      {item.lastError}
+                    </p>
+                  )}
+
+                  <p className="font-mono text-[0.8125rem] text-secondary-text">
+                    Last tested:{' '}
+                    {item.lastHealthCheckAt
+                      ? item.lastHealthCheckAt.slice(0, 19).replace('T', ' ')
+                      : 'Never'}
                   </p>
-                )}
-
-                <p className="font-mono text-[11px] text-secondary-text">
-                  Last tested:{' '}
-                  {item.lastHealthCheckAt
-                    ? item.lastHealthCheckAt.slice(0, 19).replace('T', ' ')
-                    : 'Never'}
-                </p>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between border-t border-border-light pt-3">
-                <span className="text-[12px] text-secondary-text">
-                  {item.enabled ? 'Enabled' : 'Disabled'}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setEditing(item);
-                      setEnabled(item.enabled);
-                      setBaseUrl(item.baseUrl ?? '');
-                    }}
-                  >
-                    Configure
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={testMutation.isPending}
-                    onClick={() => testMutation.mutate(item.systemName)}
-                  >
-                    Test connection
-                  </Button>
                 </div>
-              </div>
-            </section>
+
+                <div className="mt-4 flex items-center justify-between border-t border-border-light pt-3">
+                  <span className="text-[0.8125rem] text-secondary-text">
+                    {item.enabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setEditing(item);
+                        setEnabled(item.enabled);
+                        setBaseUrl(item.baseUrl ?? '');
+                      }}
+                    >
+                      Configure
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={testMutation.isPending}
+                      onClick={() => testMutation.mutate(item.systemName)}
+                    >
+                      Test connection
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            </TiltSurface>
           );
         })}
       </div>
@@ -262,7 +269,7 @@ export function IntegrationsPage() {
         }
       >
         <div className="space-y-4">
-          <label className="flex cursor-pointer items-center gap-2 text-[13px] text-primary-text">
+          <label className="flex cursor-pointer items-center gap-2 text-[0.8125rem] text-primary-text">
             <input
               type="checkbox"
               checked={enabled}
@@ -275,7 +282,7 @@ export function IntegrationsPage() {
           <div className="space-y-1">
             <label
               htmlFor="int-base-url"
-              className="block text-[12px] font-medium text-primary-text"
+              className="block text-[0.8125rem] font-medium text-primary-text"
             >
               Custom API base URL (optional)
             </label>
@@ -285,7 +292,7 @@ export function IntegrationsPage() {
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder="Leave blank for provider default"
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             />
           </div>
         </div>

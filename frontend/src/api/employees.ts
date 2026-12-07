@@ -18,6 +18,8 @@ export interface EmployeeDto {
   status: BackendEmployeeStatus | string;
   startDate: string | null;
   expiryDate: string | null;
+  employeeCode?: string;
+  updatedAt?: string | null;
 }
 
 export interface EmployeeRequestPayload {
@@ -49,6 +51,8 @@ export interface ListEmployeesParams {
   status?: string;
   department?: string;
   employmentType?: string;
+  location?: string;
+  managerId?: number;
 }
 
 export function listEmployees(
@@ -61,6 +65,8 @@ export function listEmployees(
   if (params.status) qs.set('status', params.status);
   if (params.department?.trim()) qs.set('department', params.department.trim());
   if (params.employmentType) qs.set('employmentType', params.employmentType);
+  if (params.location?.trim()) qs.set('location', params.location.trim());
+  if (params.managerId !== undefined) qs.set('managerId', String(params.managerId));
   return apiFetch<PagedResponse<EmployeeDto>>(`/api/v1/employees?${qs.toString()}`);
 }
 

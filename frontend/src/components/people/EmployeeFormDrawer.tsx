@@ -206,7 +206,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
         {serverError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-sm border border-status-failed-dot/30 bg-status-failed-bg px-3 py-2.5 text-[12px] text-status-failed-text"
+            className="border-status-failed-dot/30 flex items-start gap-2 rounded-sm border bg-status-failed-bg px-3 py-2.5 text-[0.8125rem] text-status-failed-text"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{serverError}</span>
@@ -215,7 +215,10 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2">
-            <label htmlFor="emp-name" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="emp-name"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Full name
             </label>
             <input
@@ -225,7 +228,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'emp-name-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                'h-[2.75rem] w-full rounded-sm border bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                 errors.name ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('name')}
@@ -234,7 +237,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               <p
                 id="emp-name-error"
                 aria-live="polite"
-                className="text-[11px] text-status-failed-text"
+                className="text-[0.8125rem] text-status-failed-text"
               >
                 {errors.name.message}
               </p>
@@ -242,7 +245,10 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
           </div>
 
           <div className="space-y-1 sm:col-span-2">
-            <label htmlFor="emp-email" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="emp-email"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Work email
             </label>
             <input
@@ -252,7 +258,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? 'emp-email-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                'h-[2.75rem] w-full rounded-sm border bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                 errors.email ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('email')}
@@ -261,7 +267,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               <p
                 id="emp-email-error"
                 aria-live="polite"
-                className="text-[11px] text-status-failed-text"
+                className="text-[0.8125rem] text-status-failed-text"
               >
                 {errors.email.message}
               </p>
@@ -269,7 +275,10 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="emp-dept" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="emp-dept"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Department
             </label>
             <input
@@ -279,7 +288,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               aria-invalid={Boolean(errors.department)}
               aria-describedby={errors.department ? 'emp-dept-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                'h-[2.75rem] w-full rounded-sm border bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                 errors.department ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('department')}
@@ -288,7 +297,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               <p
                 id="emp-dept-error"
                 aria-live="polite"
-                className="text-[11px] text-status-failed-text"
+                className="text-[0.8125rem] text-status-failed-text"
               >
                 {errors.department.message}
               </p>
@@ -296,7 +305,10 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="emp-role" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="emp-role"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Job role
             </label>
             <input
@@ -306,7 +318,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               aria-invalid={Boolean(errors.jobRole)}
               aria-describedby={errors.jobRole ? 'emp-role-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                'h-[2.75rem] w-full rounded-sm border bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                 errors.jobRole ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('jobRole')}
@@ -315,7 +327,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               <p
                 id="emp-role-error"
                 aria-live="polite"
-                className="text-[11px] text-status-failed-text"
+                className="text-[0.8125rem] text-status-failed-text"
               >
                 {errors.jobRole.message}
               </p>
@@ -323,13 +335,16 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="emp-type" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="emp-type"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Employment type
             </label>
             <select
               id="emp-type"
               disabled={pending}
-              className="h-9 w-full rounded-sm border border-border-control bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
+              className="h-[2.75rem] w-full rounded-sm border border-border-control bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal"
               {...register('employmentType')}
             >
               <option value="FULL_TIME">Full-time</option>
@@ -341,7 +356,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
           <div className="space-y-1">
             <label
               htmlFor="emp-location"
-              className="block text-[12px] font-medium text-primary-text"
+              className="block text-[0.8125rem] font-medium text-primary-text"
             >
               Location
             </label>
@@ -352,7 +367,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               aria-invalid={Boolean(errors.location)}
               aria-describedby={errors.location ? 'emp-location-error' : undefined}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
+                'h-[2.75rem] w-full rounded-sm border bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-teal',
                 errors.location ? 'border-status-failed-dot' : 'border-border-control',
               )}
               {...register('location')}
@@ -361,7 +376,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               <p
                 id="emp-location-error"
                 aria-live="polite"
-                className="text-[11px] text-status-failed-text"
+                className="text-[0.8125rem] text-status-failed-text"
               >
                 {errors.location.message}
               </p>
@@ -371,7 +386,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
           <div className="space-y-1 sm:col-span-2">
             <label
               htmlFor="emp-manager"
-              className="block text-[12px] font-medium text-primary-text"
+              className="block text-[0.8125rem] font-medium text-primary-text"
             >
               Manager
             </label>
@@ -379,7 +394,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               <select
                 id="emp-manager"
                 disabled={pending || managersQuery.isLoading}
-                className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 text-[13px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
                 {...register('managerId')}
               >
                 <option value="">Unassigned</option>
@@ -392,7 +407,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
             ) : (
               <p
                 id="emp-manager"
-                className="rounded-sm border border-border-light bg-canvas px-3 py-2 text-[12px] text-secondary-text"
+                className="rounded-sm border border-border-light bg-canvas px-3 py-2 text-[0.8125rem] text-secondary-text"
               >
                 Assigned to your manager account ({user?.name})
               </p>
@@ -400,14 +415,17 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="emp-github" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="emp-github"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               GitHub username
             </label>
             <input
               id="emp-github"
               type="text"
               disabled={pending}
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
               {...register('githubUsername')}
             />
           </div>
@@ -415,7 +433,7 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
           <div className="space-y-1">
             <label
               htmlFor="emp-discord"
-              className="block text-[12px] font-medium text-primary-text"
+              className="block text-[0.8125rem] font-medium text-primary-text"
             >
               Discord ID
             </label>
@@ -423,26 +441,32 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               id="emp-discord"
               type="text"
               disabled={pending}
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
               {...register('discordId')}
             />
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="emp-start" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="emp-start"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Start date
             </label>
             <input
               id="emp-start"
               type="date"
               disabled={pending}
-              className="h-9 w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-[2.75rem] w-full rounded-sm border border-border-medium bg-surface px-3 font-mono text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
               {...register('startDate')}
             />
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="emp-expiry" className="block text-[12px] font-medium text-primary-text">
+            <label
+              htmlFor="emp-expiry"
+              className="block text-[0.8125rem] font-medium text-primary-text"
+            >
               Expiry date
             </label>
             <input
@@ -450,13 +474,15 @@ export function EmployeeFormDrawer({ open, employee, onClose, onSaved }: Employe
               type="date"
               disabled={pending}
               className={cn(
-                'h-9 w-full rounded-sm border bg-surface px-3 font-mono text-[12px] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
+                'h-[2.75rem] w-full rounded-sm border bg-surface px-3 font-mono text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink',
                 errors.expiryDate ? 'border-status-failed-dot' : 'border-border-medium',
               )}
               {...register('expiryDate')}
             />
             {errors.expiryDate && (
-              <p className="text-[11px] text-status-failed-text">{errors.expiryDate.message}</p>
+              <p className="text-[0.8125rem] text-status-failed-text">
+                {errors.expiryDate.message}
+              </p>
             )}
           </div>
         </div>

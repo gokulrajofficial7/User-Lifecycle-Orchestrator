@@ -23,5 +23,10 @@ backend/target/
 .DS_Store
 Thumbs.db
 
-# Logs
+# Logs & local runtime artifacts
 *.log
+backups/
+.ulo-pids.json
+frontend/visual-audit-screenshots/
+frontend/tsconfig.tsbuildinfo
+submission/

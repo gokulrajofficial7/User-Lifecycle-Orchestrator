@@ -1,5 +1,8 @@
 package com.ulo.audit;
 
+import com.ulo.common.dto.PagedResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -93,5 +96,15 @@ public class AuditService {
                 null,
                 "Audit hash chain verified across " + entries.size() + " entries"
         );
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<AuditLogResponse> listLogs(String action, String search, Pageable pageable) {
+        String normalizedAction = (action == null || action.isBlank()) ? null : action.trim();
+        String normalizedSearch = (search == null || search.isBlank()) ? null : search.trim();
+        Page<AuditLogResponse> page = auditLogRepository
+                .searchLogs(normalizedAction, normalizedSearch, pageable)
+                .map(AuditLogResponse::from);
+        return PagedResponse.from(page);
     }
 }

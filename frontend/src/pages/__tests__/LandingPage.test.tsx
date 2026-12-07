@@ -5,7 +5,7 @@ import { LandingPage } from '../LandingPage';
 
 describe('LandingPage', () => {
   it('renders public hero, navigation links, connected systems, and lifecycle stages', () => {
-    render(
+    const { container } = render(
       <MemoryRouter>
         <LandingPage />
       </MemoryRouter>,
@@ -17,15 +17,20 @@ describe('LandingPage', () => {
       }),
     ).toBeInTheDocument();
 
-    expect(screen.getByRole('link', { name: /Sign in/i })).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('link', { name: /Open the console/i })).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: /Sign in/i })[0]).toHaveAttribute('href', '/login');
+    expect(screen.getAllByRole('link', { name: /Open the console/i })[0]).toHaveAttribute(
       'href',
       '/dashboard',
     );
-    expect(screen.getByText('GitHub')).toBeInTheDocument();
-    expect(screen.getByText('Discord')).toBeInTheDocument();
-    expect(screen.getByText('Email')).toBeInTheDocument();
-    expect(screen.getByText('Slack')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /See how it works/i })).toHaveAttribute(
+      'href',
+      '#lifecycle',
+    );
+    expect(container.querySelector('a button')).toBeNull();
+    expect(screen.getAllByText('GitHub').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Discord').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Email').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Slack').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('heading', { name: 'Joiner' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Mover' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Leaver' })).toBeInTheDocument();

@@ -44,6 +44,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         return;
                     }
                     UserPrincipal principal = jwtService.toPrincipal(claims);
+                    if (tokenRevocationService.isUserRevoked(principal.id(), claims.getIssuedAt())) {
+                        SecurityContextHolder.clearContext();
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(

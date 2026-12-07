@@ -29,6 +29,9 @@ describe('LoginPage and Real Auth Flow', () => {
         HttpResponse.json({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 }),
       ),
       http.get(`${API_BASE}/api/v1/policies`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/api/v1/notifications/unread-count`, () =>
+        HttpResponse.json({ unreadCount: 0 }),
+      ),
     );
   });
 
@@ -211,7 +214,7 @@ describe('LoginPage and Real Auth Flow', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Unable to reach the authentication server');
+    expect(alert).toHaveTextContent('Cannot reach the server');
   });
 
   it('restores session via GET /api/v1/auth/me on reload when token exists', async () => {

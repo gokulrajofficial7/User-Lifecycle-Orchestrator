@@ -6,6 +6,7 @@ export interface StatItem {
   value: string | number;
   delta?: string;
   mono?: boolean;
+  onClick?: () => void;
 }
 
 export interface StatStripProps {
@@ -18,34 +19,51 @@ export interface StatStripProps {
  */
 export function StatStrip({ items, className }: StatStripProps) {
   return (
-    <dl
-      className={cn(
-        'grid grid-cols-2 divide-y divide-border-light rounded-md border border-border-light bg-surface shadow-xs sm:auto-cols-fr sm:grid-flow-col sm:divide-x sm:divide-y-0',
-        className,
-      )}
-    >
-      {items.map((item, index) => (
-        <div key={item.id ?? `${item.label}-${index}`} className="px-4 py-3">
-          <dt className="text-[11px] font-medium uppercase tracking-[0.04em] text-secondary-text">
-            {item.label}
-          </dt>
-          <dd className="mt-1 flex items-baseline gap-2">
-            <span
-              className={cn(
-                'text-[20px] font-semibold tabular-nums leading-6 tracking-[-0.02em] text-primary-text',
-                item.mono && 'font-mono text-[18px]',
-              )}
-            >
-              {item.value}
-            </span>
-            {item.delta && (
-              <span className="text-[11px] font-medium tabular-nums text-secondary-text">
-                {item.delta}
+    <dl className={cn('grid grid-cols-1 gap-[1rem] sm:grid-cols-2 lg:grid-cols-4', className)}>
+      {items.map((item, index) => {
+        const inner = (
+          <>
+            <dt className="text-[0.9375rem] font-medium text-text-soft">{item.label}</dt>
+            <dd className="mt-[0.5rem] flex items-baseline gap-[0.5rem]">
+              <span
+                className={cn(
+                  'text-[2.125rem] font-bold tabular-nums leading-[1.1] tracking-[-0.02em] text-primary-text',
+                  item.mono && 'font-mono text-[1.875rem]',
+                )}
+              >
+                {item.value}
               </span>
-            )}
-          </dd>
-        </div>
-      ))}
+              {item.delta && (
+                <span className="text-[0.8125rem] font-medium tabular-nums text-secondary-text">
+                  {item.delta}
+                </span>
+              )}
+            </dd>
+          </>
+        );
+
+        if (item.onClick) {
+          return (
+            <button
+              key={item.id ?? `${item.label}-${index}`}
+              type="button"
+              onClick={item.onClick}
+              className="hover:border-accent-teal/50 flex min-h-[7.5rem] w-full flex-col justify-between rounded-[0.75rem] border border-border-light bg-surface p-[1.5rem] text-left shadow-xs transition-[border-color,box-shadow] duration-fast ease-standard hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-teal-soft"
+            >
+              {inner}
+            </button>
+          );
+        }
+
+        return (
+          <div
+            key={item.id ?? `${item.label}-${index}`}
+            className="flex min-h-[7.5rem] flex-col justify-between rounded-[0.75rem] border border-border-light bg-surface p-[1.5rem] shadow-xs"
+          >
+            {inner}
+          </div>
+        );
+      })}
     </dl>
   );
 }

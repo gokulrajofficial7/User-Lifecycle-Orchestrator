@@ -17,6 +17,7 @@ public final class EmployeeSpecifications {
             EmployeeStatus status,
             String department,
             EmploymentType employmentType,
+            String location,
             Long scopedManagerId
     ) {
         return (root, query, cb) -> {
@@ -29,7 +30,8 @@ public final class EmployeeSpecifications {
                 String pattern = "%" + search.trim().toLowerCase(Locale.ROOT) + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("name")), pattern),
-                        cb.like(cb.lower(root.get("email")), pattern)
+                        cb.like(cb.lower(root.get("email")), pattern),
+                        cb.like(cb.lower(root.get("employeeCode")), pattern)
                 ));
             }
             if (status != null) {
@@ -40,6 +42,10 @@ public final class EmployeeSpecifications {
             }
             if (employmentType != null) {
                 predicates.add(cb.equal(root.get("employmentType"), employmentType));
+            }
+            if (location != null && !location.isBlank()) {
+                String locPattern = "%" + location.trim().toLowerCase(Locale.ROOT) + "%";
+                predicates.add(cb.like(cb.lower(root.get("location")), locPattern));
             }
 
             return cb.and(predicates.toArray(Predicate[]::new));

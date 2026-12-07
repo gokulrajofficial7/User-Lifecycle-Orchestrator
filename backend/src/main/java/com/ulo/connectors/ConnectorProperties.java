@@ -19,6 +19,10 @@ public class ConnectorProperties {
     private String emailApiKey = "";
     private String emailFrom = "";
     private String emailApiBase = "https://api.resend.com";
+    private boolean simulatedMode = false;
+
+    public boolean isSimulatedMode() { return simulatedMode; }
+    public void setSimulatedMode(boolean simulatedMode) { this.simulatedMode = simulatedMode; }
 
     public String getGithubToken() { return githubToken; }
     public void setGithubToken(String githubToken) { this.githubToken = githubToken; }

@@ -106,6 +106,27 @@ public class GitHubConnector implements SystemConnector {
         }
     }
 
+    @Override
+    public boolean verifyEntitlementAbsent(ProvisioningTask task, Employee employee, IntegrationConfig config) {
+        if (!isConfigured() || employee.getGithubUsername() == null || employee.getGithubUsername().isBlank()) {
+            return false;
+        }
+        try {
+            clientFor(config).get()
+                    .uri("/orgs/{org}/teams/{team}/memberships/{username}",
+                            properties.getGithubOrg(), task.getEntitlementKey(), employee.getGithubUsername().trim())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.getGithubToken())
+                    .header(HttpHeaders.ACCEPT, "application/vnd.github+json")
+                    .retrieve()
+                    .toBodilessEntity();
+            return false; // Still present
+        } catch (RestClientResponseException ex) {
+            return ex.getStatusCode().value() == 404;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
     private RestClient clientFor(IntegrationConfig config) {
         String base = (config != null && config.getBaseUrl() != null && !config.getBaseUrl().isBlank())
                 ? config.getBaseUrl().trim()

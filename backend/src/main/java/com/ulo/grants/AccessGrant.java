@@ -54,6 +54,32 @@ public class AccessGrant {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "revocation_status", nullable = false, length = 32)
+    private RevocationOperationStatus revocationStatus = RevocationOperationStatus.NONE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "revocation_initiator_type", length = 40)
+    private RevocationInitiatorType revocationInitiatorType;
+
+    @Column(name = "revocation_requested_by_user_id")
+    private Long revocationRequestedByUserId;
+
+    @Column(name = "revocation_reason", columnDefinition = "TEXT")
+    private String revocationReason;
+
+    @Column(name = "revocation_task_id")
+    private Long revocationTaskId;
+
+    @Column(name = "revocation_requested_at")
+    private Instant revocationRequestedAt;
+
+    @Column(name = "revocation_idempotency_key", length = 191)
+    private String revocationIdempotencyKey;
+
+    @Column(name = "revocation_attempt", nullable = false)
+    private int revocationAttempt = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -70,6 +96,9 @@ public class AccessGrant {
         }
         if (this.status == null) {
             this.status = AccessGrantStatus.ACTIVE;
+        }
+        if (this.revocationStatus == null) {
+            this.revocationStatus = RevocationOperationStatus.NONE;
         }
     }
 
@@ -104,6 +133,30 @@ public class AccessGrant {
 
     public Instant getRevokedAt() { return revokedAt; }
     public void setRevokedAt(Instant revokedAt) { this.revokedAt = revokedAt; }
+
+    public RevocationOperationStatus getRevocationStatus() { return revocationStatus; }
+    public void setRevocationStatus(RevocationOperationStatus revocationStatus) { this.revocationStatus = revocationStatus; }
+
+    public RevocationInitiatorType getRevocationInitiatorType() { return revocationInitiatorType; }
+    public void setRevocationInitiatorType(RevocationInitiatorType revocationInitiatorType) { this.revocationInitiatorType = revocationInitiatorType; }
+
+    public Long getRevocationRequestedByUserId() { return revocationRequestedByUserId; }
+    public void setRevocationRequestedByUserId(Long revocationRequestedByUserId) { this.revocationRequestedByUserId = revocationRequestedByUserId; }
+
+    public String getRevocationReason() { return revocationReason; }
+    public void setRevocationReason(String revocationReason) { this.revocationReason = revocationReason; }
+
+    public Long getRevocationTaskId() { return revocationTaskId; }
+    public void setRevocationTaskId(Long revocationTaskId) { this.revocationTaskId = revocationTaskId; }
+
+    public Instant getRevocationRequestedAt() { return revocationRequestedAt; }
+    public void setRevocationRequestedAt(Instant revocationRequestedAt) { this.revocationRequestedAt = revocationRequestedAt; }
+
+    public String getRevocationIdempotencyKey() { return revocationIdempotencyKey; }
+    public void setRevocationIdempotencyKey(String revocationIdempotencyKey) { this.revocationIdempotencyKey = revocationIdempotencyKey; }
+
+    public int getRevocationAttempt() { return revocationAttempt; }
+    public void setRevocationAttempt(int revocationAttempt) { this.revocationAttempt = revocationAttempt; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
