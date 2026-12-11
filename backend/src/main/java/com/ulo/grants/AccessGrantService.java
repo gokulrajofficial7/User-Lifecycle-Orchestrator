@@ -31,6 +31,7 @@ import com.ulo.provisioning.GrantReconciliationHook;
 import com.ulo.provisioning.ProvisioningTask;
 import com.ulo.provisioning.ProvisioningTaskRepository;
 import com.ulo.provisioning.ProvisioningTaskStatus;
+import com.ulo.users.AccountSecurityStatus;
 import com.ulo.users.Role;
 import com.ulo.users.User;
 import com.ulo.users.UserRepository;
@@ -98,6 +99,18 @@ public class AccessGrantService implements GrantReconciliationHook, GrantRemoval
 
         PolicyActionType op = task.getOperation();
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+
+        if ((op == PolicyActionType.ADD_TO_TEAM || op == PolicyActionType.ASSIGN_ROLE || op == PolicyActionType.SEND_EMAIL || op == PolicyActionType.NOTIFY)
+                && employee.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED) {
+            auditService.record(
+                    "SYSTEM",
+                    "STALE_CALLBACK_IGNORED_SUSPENDED",
+                    "PROVISIONING_TASK",
+                    String.valueOf(task.getId()),
+                    Map.of("employeeId", employee.getId(), "operation", op.name())
+            );
+            return;
+        }
 
         if (op == PolicyActionType.ADD_TO_TEAM || op == PolicyActionType.ASSIGN_ROLE || op == PolicyActionType.SEND_EMAIL) {
             AccessGrant grant = grantRepository
@@ -405,6 +418,9 @@ public class AccessGrantService implements GrantReconciliationHook, GrantRemoval
         }
         Employee employee = employeeRepository.findById(request.employeeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found."));
+        if (employee.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED) {
+            throw new ConflictException("Cannot grant access while the employee account is suspended.");
+        }
 
         if (principal.role() == Role.MANAGER) {
             Long managerId = employee.getManager() != null ? employee.getManager().getId() : null;

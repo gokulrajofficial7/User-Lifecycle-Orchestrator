@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +19,8 @@ public interface ApprovalRequestRepository extends JpaRepository<ApprovalRequest
     List<ApprovalRequest> findAllByOrderByCreatedAtDesc();
 
     List<ApprovalRequest> findAllByStatusOrderByCreatedAtDesc(ApprovalStatus status);
+
+    List<ApprovalRequest> findAllByStatusAndExpiresAtBefore(ApprovalStatus status, Instant cutoff);
 
     List<ApprovalRequest> findByEmployeeManagerIdOrderByCreatedAtDesc(Long managerId);
 

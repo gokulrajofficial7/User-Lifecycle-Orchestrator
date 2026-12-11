@@ -19,6 +19,8 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: Dra
   const titleId = useId();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: Dra
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -42,7 +44,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: Dra
         requestAnimationFrame(() => trigger.focus());
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   const transition = shouldReduceMotion ? REDUCED_TRANSITION : SPRING_SURFACE;
 

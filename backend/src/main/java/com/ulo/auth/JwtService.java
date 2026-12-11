@@ -68,6 +68,7 @@ public class JwtService {
                 .claim("uid", user.getId())
                 .claim("name", user.getName())
                 .claim("role", user.getRole().name())
+                .claim("tv", user.getTokenVersion())
                 .signWith(signingKey)
                 .compact();
     }

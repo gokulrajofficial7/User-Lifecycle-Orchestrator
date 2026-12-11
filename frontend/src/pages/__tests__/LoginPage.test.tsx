@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import App from '@/App';
+import { apiFetch } from '@/api/client';
+import { getApiBaseUrl } from '@/api/config';
 import { AUTH_TOKEN_STORAGE_KEY, useAuthStore } from '@/stores/authStore';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '');
@@ -138,6 +140,7 @@ describe('LoginPage and Real Auth Flow', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Invalid credentials');
+    expect(screen.getByLabelText('Password')).toHaveValue('');
   });
 
   it('displays 429 rate-limit error', async () => {
@@ -273,5 +276,121 @@ describe('LoginPage and Real Auth Flow', () => {
       expect(window.sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBeNull();
       expect(useAuthStore.getState().status).toBe('unauthenticated');
     });
+  });
+
+  it('uses centralized API base URL and treats backend 500 as Server error instead of unreachable', async () => {
+    expect(getApiBaseUrl()).toBe('http://localhost:8080');
+    const user = userEvent.setup();
+    server.use(
+      http.post(`${API_BASE}/api/v1/auth/login`, () =>
+        HttpResponse.json({ status: 500 }, { status: 500 }),
+      ),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText('Work email'), 'admin@ulo.dev');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Server error');
+    expect(alert).not.toHaveTextContent('Cannot reach the server');
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+  });
+
+  it('prevents duplicate login submissions while a request is in progress', async () => {
+    const user = userEvent.setup();
+    let callCount = 0;
+    let resolveLogin!: () => void;
+    const pendingGate = new Promise<void>((resolve) => {
+      resolveLogin = resolve;
+    });
+
+    server.use(
+      http.post(`${API_BASE}/api/v1/auth/login`, async () => {
+        callCount += 1;
+        await pendingGate;
+        return HttpResponse.json({
+          accessToken: 'jwt-once',
+          tokenType: 'Bearer',
+          expiresIn: 3600,
+          user: { id: 1, name: 'Kavya Menon', email: 'admin@ulo.dev', role: 'HR_ADMIN' },
+        });
+      }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText('Work email'), 'admin@ulo.dev');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    const submitBtn = screen.getByRole('button', { name: 'Sign in' });
+    await user.click(submitBtn);
+    await user.click(submitBtn);
+
+    expect(callCount).toBe(1);
+    resolveLogin();
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+  });
+
+  it('does not attach stale Authorization header to login and does not let an older 401 erase a newer session', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem(AUTH_TOKEN_STORAGE_KEY, 'old-expired-jwt');
+    useAuthStore.setState({
+      accessToken: 'old-expired-jwt',
+      user: null,
+      status: 'unauthenticated',
+    });
+
+    let loginAuthHeader: string | null = null;
+    server.use(
+      http.post(`${API_BASE}/api/v1/auth/login`, ({ request }) => {
+        loginAuthHeader = request.headers.get('Authorization');
+        return HttpResponse.json({
+          accessToken: 'fresh-new-jwt',
+          tokenType: 'Bearer',
+          expiresIn: 3600,
+          user: { id: 1, name: 'Kavya Menon', email: 'admin@ulo.dev', role: 'HR_ADMIN' },
+        });
+      }),
+      http.get(`${API_BASE}/api/v1/stale-check`, () =>
+        HttpResponse.json({ status: 401, detail: 'Old token expired' }, { status: 401 }),
+      ),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText('Work email'), 'admin@ulo.dev');
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(loginAuthHeader).toBeNull();
+
+    // Simulate an in-flight request that started with the old token failing 401 after login
+    useAuthStore.setState({ accessToken: 'old-expired-jwt' });
+    const oldReqPromise = apiFetch('/api/v1/stale-check');
+    useAuthStore.getState().setSession('fresh-new-jwt', {
+      id: 1,
+      name: 'Kavya Menon',
+      email: 'admin@ulo.dev',
+      role: 'HR_ADMIN',
+    });
+
+    await expect(oldReqPromise).rejects.toThrow('Old token expired');
+    expect(useAuthStore.getState().accessToken).toBe('fresh-new-jwt');
+    expect(useAuthStore.getState().status).toBe('authenticated');
   });
 });

@@ -182,3 +182,17 @@
 
 
 
+
+
+## Scheduled Lifecycle Request Generator & Notification Enhancement
+- **Status**: Complete
+- **Summary**:
+  - Added Flyway `V22__create_scheduled_request_windows.sql` (`scheduled_request_windows` with `UNIQUE (window_key)` + cleaned display names `Meera Nair` / `Aarav Sharma`).
+  - Implemented `RequestGeneratorProperties`, `ScheduledRequestWindow`, `ScheduledRequestWindowRepository`, `ScheduledLifecycleRequestService`, and `ScheduledLifecycleRequestJob` (`@EnableScheduling` in `UloApplication`).
+  - Updated `ApprovalService.triggerLifecycle` to notify `HR_ADMIN`s alongside the assigned `MANAGER` using `dedupeKey`.
+  - Cleaned user-facing `Simulated (local sandbox)` label in `IntegrationsPage.tsx`.
+  - Added `ScheduledLifecycleRequestServiceTest` covering disabled default, randomized in-window execution, restart/concurrent idempotency, eligibility/policy guards, manager/HR_ADMIN visibility, and audit/notification persistence.
+- **Application-Access-Only Generator & Real-Time 60-Min Verification**:
+  - Restricted `ScheduledLifecycleRequestService` to generate only application access requests (`GITHUB`, `DISCORD`, `SLACK`, `4–5/hr`, `48h` expiry) without `JOINER`/`MOVER`/`LEAVER` mixing.
+  - Verified `2026-12-11T10@UTC` live on MySQL `ulo_db` (`PT1H`): all `5` planned slots executed across `5` distinct employees (`id=15, 3, 12, 8, 20`) with `48h` `token_expires_at`, `0` duplicates, and valid `469`-entry audit chain.
+  - Verified backend (`94/94` Maven tests) and frontend (`typecheck`, `lint`, `75/75` Vitest tests, `build`).

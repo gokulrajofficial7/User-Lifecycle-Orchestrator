@@ -14,7 +14,7 @@ public class DemoDataProperties {
     private String managerName = "Rohit Shah";
     private String employeeEmail = "orchestrator.employee.demo@gmail.com";
     private String employeePassword = "";
-    private String employeeName = "Meera DemoEmployee";
+    private String employeeName = "Meera Nair";
 
     public boolean isSeedEnabled() {
         return seedEnabled;

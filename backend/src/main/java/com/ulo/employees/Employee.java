@@ -1,5 +1,6 @@
 package com.ulo.employees;
 
+import com.ulo.users.AccountSecurityStatus;
 import com.ulo.users.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -78,6 +79,28 @@ public class Employee {
 
     @Column(name = "plan_version", nullable = false)
     private Long planVersion = 0L;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_security_status", nullable = false, length = 32)
+    private AccountSecurityStatus accountSecurityStatus = AccountSecurityStatus.ACTIVE;
+
+    @Column(name = "suspended_at")
+    private Instant suspendedAt;
+
+    @Column(name = "suspended_by_name", length = 150)
+    private String suspendedByName;
+
+    @Column(name = "suspension_reason", columnDefinition = "TEXT")
+    private String suspensionReason;
+
+    @Column(name = "reactivated_at")
+    private Instant reactivatedAt;
+
+    @Column(name = "reactivated_by_name", length = 150)
+    private String reactivatedByName;
+
+    @Column(name = "reactivation_reason", columnDefinition = "TEXT")
+    private String reactivationReason;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -162,4 +185,25 @@ public class Employee {
 
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+    public AccountSecurityStatus getAccountSecurityStatus() { return accountSecurityStatus; }
+    public void setAccountSecurityStatus(AccountSecurityStatus accountSecurityStatus) { this.accountSecurityStatus = accountSecurityStatus; }
+
+    public Instant getSuspendedAt() { return suspendedAt; }
+    public void setSuspendedAt(Instant suspendedAt) { this.suspendedAt = suspendedAt; }
+
+    public String getSuspendedByName() { return suspendedByName; }
+    public void setSuspendedByName(String suspendedByName) { this.suspendedByName = suspendedByName; }
+
+    public String getSuspensionReason() { return suspensionReason; }
+    public void setSuspensionReason(String suspensionReason) { this.suspensionReason = suspensionReason; }
+
+    public Instant getReactivatedAt() { return reactivatedAt; }
+    public void setReactivatedAt(Instant reactivatedAt) { this.reactivatedAt = reactivatedAt; }
+
+    public String getReactivatedByName() { return reactivatedByName; }
+    public void setReactivatedByName(String reactivatedByName) { this.reactivatedByName = reactivatedByName; }
+
+    public String getReactivationReason() { return reactivationReason; }
+    public void setReactivationReason(String reactivationReason) { this.reactivationReason = reactivationReason; }
 }

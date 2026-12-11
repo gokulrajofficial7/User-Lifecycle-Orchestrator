@@ -1,5 +1,8 @@
 package com.ulo.auth;
 
+import com.ulo.users.AccountSecurityStatus;
+import com.ulo.users.User;
+import com.ulo.users.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -13,18 +16,40 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Set;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final Set<String> PUBLIC_PATHS = Set.of(
+            "/api/v1/auth/login",
+            "/api/v1/auth/forgot-password",
+            "/api/v1/auth/resend-reset-otp",
+            "/api/v1/auth/verify-reset-otp",
+            "/api/v1/auth/reset-password",
+            "/api/v1/health",
+            "/actuator/health"
+    );
 
     private final JwtService jwtService;
     private final TokenRevocationService tokenRevocationService;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService, TokenRevocationService tokenRevocationService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            TokenRevocationService tokenRevocationService,
+            UserRepository userRepository
+    ) {
         this.jwtService = jwtService;
         this.tokenRevocationService = tokenRevocationService;
+        this.userRepository = userRepository;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getServletPath();
+        return path != null && PUBLIC_PATHS.contains(path);
     }
 
     @Override
@@ -45,6 +70,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     }
                     UserPrincipal principal = jwtService.toPrincipal(claims);
                     if (tokenRevocationService.isUserRevoked(principal.id(), claims.getIssuedAt())) {
+                        SecurityContextHolder.clearContext();
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
+
+                    User account = userRepository.findById(principal.id()).orElse(null);
+                    Number tvClaim = claims.get("tv", Number.class);
+                    long tokenTv = tvClaim != null ? tvClaim.longValue() : -1L;
+                    if (account == null
+                            || !account.isActive()
+                            || account.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED
+                            || account.getTokenVersion() != tokenTv) {
                         SecurityContextHolder.clearContext();
                         filterChain.doFilter(request, response);
                         return;

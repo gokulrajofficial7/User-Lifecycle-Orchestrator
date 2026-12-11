@@ -1,6 +1,8 @@
 package com.ulo.auth;
 
 import com.ulo.audit.AuditService;
+import com.ulo.common.exception.ForbiddenException;
+import com.ulo.users.AccountSecurityStatus;
 import com.ulo.users.User;
 import com.ulo.users.UserRepository;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -61,6 +63,17 @@ public class AuthService {
                     Map.of("email", normalizedEmail, "ip", clientIp, "reason", "invalid_credentials")
             );
             throw new BadCredentialsException("Invalid credentials");
+        }
+
+        if (user.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED) {
+            auditService.recordInNewTransaction(
+                    normalizedEmail,
+                    "AUTH_LOGIN_BLOCKED_SUSPENDED",
+                    "USER",
+                    String.valueOf(user.getId()),
+                    Map.of("email", normalizedEmail, "ip", clientIp, "reason", "account_suspended")
+            );
+            throw new ForbiddenException("This account is suspended. Contact an HR Administrator.");
         }
 
         loginRateLimiter.reset(rateLimitKey);

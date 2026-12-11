@@ -1,9 +1,7 @@
+import { getApiBaseUrl } from '@/api/config';
 import { useAuthStore } from '@/stores/authStore';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(
-  /\/+$/,
-  '',
-);
+const API_BASE_URL = getApiBaseUrl();
 
 export interface ProblemDetailPayload {
   title?: string;
@@ -25,7 +23,7 @@ export class ApiError extends Error {
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = useAuthStore.getState().accessToken;
+  const requestToken = useAuthStore.getState().accessToken;
   const headers = new Headers(init.headers);
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json, application/problem+json');
@@ -33,8 +31,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
+  if (requestToken) {
+    headers.set('Authorization', `Bearer ${requestToken}`);
   }
 
   let response: Response;
@@ -62,7 +60,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (!response.ok) {
     const problem = (payload ?? {}) as ProblemDetailPayload;
     if (response.status === 401) {
-      useAuthStore.getState().logout();
+      if (requestToken && useAuthStore.getState().accessToken === requestToken) {
+        useAuthStore.getState().logout();
+      }
       throw new ApiError(401, problem.detail || 'Session expired. Please sign in again.');
     }
     throw new ApiError(

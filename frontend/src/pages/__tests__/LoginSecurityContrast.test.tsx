@@ -47,6 +47,8 @@ describe('Login Security & Contrast Accessibility', () => {
 
     expect(emailInput).toHaveValue('');
     expect(passwordInput).toHaveValue('');
+    expect(emailInput).toHaveAttribute('autocomplete', 'username');
+    expect(passwordInput).toHaveAttribute('autocomplete', 'off');
     expect(passwordInput).toHaveAttribute('type', 'password');
     expect(screen.queryByLabelText(/Remember my email/i)).not.toBeInTheDocument();
     expect(window.localStorage.getItem('ulo_remembered_email')).toBeNull();
@@ -114,20 +116,32 @@ describe('Login Security & Contrast Accessibility', () => {
     expect(document.documentElement.classList.contains('hc')).toBe(false);
   });
 
-  it('clears both login fields on logout and keeps browser-compatible autocomplete attributes', async () => {
+  it('clears both login fields on logout and sets autocomplete="off" on form and inputs', async () => {
+    window.localStorage.setItem('ulo_remembered_email', 'stale.user@technova.dev');
     const user = userEvent.setup();
-    renderLogin();
+    const { container, unmount } = renderLogin();
 
+    const form = container.querySelector('form');
     const emailInput = screen.getByLabelText('Work email');
     const passwordInput = screen.getByLabelText('Password');
 
+    expect(form).toHaveAttribute('autocomplete', 'off');
     expect(emailInput).toHaveAttribute('autocomplete', 'username');
-    expect(passwordInput).toHaveAttribute('autocomplete', 'current-password');
+    expect(passwordInput).toHaveAttribute('autocomplete', 'off');
+    expect(emailInput).toHaveValue('');
+    expect(passwordInput).toHaveValue('');
+    expect(window.localStorage.getItem('ulo_remembered_email')).toBeNull();
 
     await user.type(emailInput, 'orchestrator.manager.demo@gmail.com');
     await user.type(passwordInput, 'dummypass@123');
     expect(emailInput).toHaveValue('orchestrator.manager.demo@gmail.com');
     expect(passwordInput).toHaveValue('dummypass@123');
+
+    const toggleBtn = screen.getByRole('button', { name: 'Show password' });
+    await user.click(toggleBtn);
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(passwordInput).toHaveAttribute('type', 'password');
 
     const prevNonce = useAuthStore.getState().logoutNonce;
     useAuthStore.getState().logout();
@@ -138,6 +152,11 @@ describe('Login Security & Contrast Accessibility', () => {
       expect(screen.getByLabelText('Password')).toHaveValue('');
     });
     expect(window.sessionStorage.getItem('ulo_access_token')).toBeNull();
+
+    unmount();
+    renderLogin();
+    expect(screen.getByLabelText('Work email')).toHaveValue('');
+    expect(screen.getByLabelText('Password')).toHaveValue('');
   });
 
   it('calls navigator.credentials.preventSilentAccess on logout when supported', () => {

@@ -72,7 +72,7 @@ public class ApprovalController {
     }
 
     @PostMapping("/{id}/cancel")
-    @Operation(summary = "Cancel a pending lifecycle request")
+    @Operation(summary = "Cancel a pending or approved unprovisioned lifecycle request")
     public ApprovalResponse cancel(
             @PathVariable Long id,
             @Valid @RequestBody(required = false) ApprovalDecisionRequest request,

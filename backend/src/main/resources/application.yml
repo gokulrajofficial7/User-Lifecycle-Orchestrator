@@ -14,7 +14,7 @@ spring:
   application:
     name: ulo-backend
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:local}
+    active: ${SPRING_PROFILES_ACTIVE:mysql}
 
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/ulo_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
@@ -96,7 +96,7 @@ app:
     manager-name: ${DEMO_MANAGER_NAME:Rohit Shah}
     employee-email: ${DEMO_EMPLOYEE_EMAIL:orchestrator.employee.demo@gmail.com}
     employee-password: ${DEMO_EMPLOYEE_PASSWORD:}
-    employee-name: ${DEMO_EMPLOYEE_NAME:Meera DemoEmployee}
+    employee-name: ${DEMO_EMPLOYEE_NAME:Meera Nair}
   mail:
     mode: ${MAIL_MODE:unconfigured}
     host: ${MAIL_HOST:}
@@ -110,6 +110,15 @@ app:
 ulo:
   connectors:
     simulated-mode: ${ULO_CONNECTORS_SIMULATED_MODE:false}
+  request-generator:
+    enabled: ${ULO_REQUEST_GENERATOR_ENABLED:false}
+    interval: ${ULO_REQUEST_GENERATOR_INTERVAL:PT1H}
+    random-delay: ${ULO_REQUEST_GENERATOR_RANDOM_DELAY:PT55M}
+    min-per-window: ${ULO_REQUEST_GENERATOR_MIN_PER_WINDOW:4}
+    max-per-window: ${ULO_REQUEST_GENERATOR_MAX_PER_WINDOW:5}
+    allowed-triggers: ${ULO_REQUEST_GENERATOR_ALLOWED_TRIGGERS:JOINER,MOVER,LEAVER}
+    time-zone: ${ULO_REQUEST_GENERATOR_TIME_ZONE:UTC}
+    poll-interval-ms: ${ULO_REQUEST_GENERATOR_POLL_MS:15000}
 
 logging:
   level:

@@ -38,6 +38,31 @@ public class User {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_security_status", nullable = false, length = 32)
+    private AccountSecurityStatus accountSecurityStatus = AccountSecurityStatus.ACTIVE;
+
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion = 0L;
+
+    @Column(name = "suspended_at")
+    private Instant suspendedAt;
+
+    @Column(name = "suspended_by_user_id")
+    private Long suspendedByUserId;
+
+    @Column(name = "suspension_reason", columnDefinition = "TEXT")
+    private String suspensionReason;
+
+    @Column(name = "reactivated_at")
+    private Instant reactivatedAt;
+
+    @Column(name = "reactivated_by_user_id")
+    private Long reactivatedByUserId;
+
+    @Column(name = "reactivation_reason", columnDefinition = "TEXT")
+    private String reactivationReason;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -118,5 +143,69 @@ public class User {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public AccountSecurityStatus getAccountSecurityStatus() {
+        return accountSecurityStatus;
+    }
+
+    public void setAccountSecurityStatus(AccountSecurityStatus accountSecurityStatus) {
+        this.accountSecurityStatus = accountSecurityStatus;
+    }
+
+    public long getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(long tokenVersion) {
+        this.tokenVersion = tokenVersion;
+    }
+
+    public Instant getSuspendedAt() {
+        return suspendedAt;
+    }
+
+    public void setSuspendedAt(Instant suspendedAt) {
+        this.suspendedAt = suspendedAt;
+    }
+
+    public Long getSuspendedByUserId() {
+        return suspendedByUserId;
+    }
+
+    public void setSuspendedByUserId(Long suspendedByUserId) {
+        this.suspendedByUserId = suspendedByUserId;
+    }
+
+    public String getSuspensionReason() {
+        return suspensionReason;
+    }
+
+    public void setSuspensionReason(String suspensionReason) {
+        this.suspensionReason = suspensionReason;
+    }
+
+    public Instant getReactivatedAt() {
+        return reactivatedAt;
+    }
+
+    public void setReactivatedAt(Instant reactivatedAt) {
+        this.reactivatedAt = reactivatedAt;
+    }
+
+    public Long getReactivatedByUserId() {
+        return reactivatedByUserId;
+    }
+
+    public void setReactivatedByUserId(Long reactivatedByUserId) {
+        this.reactivatedByUserId = reactivatedByUserId;
+    }
+
+    public String getReactivationReason() {
+        return reactivationReason;
+    }
+
+    public void setReactivationReason(String reactivationReason) {
+        this.reactivationReason = reactivationReason;
     }
 }

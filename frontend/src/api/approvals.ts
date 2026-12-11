@@ -1,5 +1,6 @@
 import { apiFetch } from './client';
-import type { PolicySimulationResponseDto, PolicyTrigger } from './policies';
+import type { AccessGrantStatus, RevocationOperationStatus } from './grants';
+import type { PolicyApp, PolicySimulationResponseDto, PolicyTrigger } from './policies';
 
 export type ApprovalStatus =
   | 'PENDING'
@@ -9,6 +10,25 @@ export type ApprovalStatus =
   | 'CANCELLED'
   | 'WITHDRAWN'
   | 'DECLINED';
+
+export type ApprovalAvailableAction =
+  | 'APPROVE'
+  | 'REJECT'
+  | 'CANCEL_APPROVAL'
+  | 'CANCEL_INVITATION'
+  | 'REVOKE_ACCESS'
+  | 'RETRY_REVOCATION'
+  | 'PROVISIONING_RUNNING';
+
+export interface LinkedGrantSummaryDto {
+  id: number;
+  targetSystem: PolicyApp;
+  entitlementKey: string;
+  status: AccessGrantStatus;
+  revocationStatus: RevocationOperationStatus;
+  revocationTaskId: number | null;
+  revocationReason: string | null;
+}
 
 export interface ApprovalDto {
   id: number;
@@ -25,6 +45,10 @@ export interface ApprovalDto {
   expiresAt: string | null;
   decidedAt: string | null;
   createdAt: string;
+  targetGrantId?: number | null;
+  provisioningStatus?: string;
+  linkedGrants?: LinkedGrantSummaryDto[];
+  availableActions?: ApprovalAvailableAction[];
 }
 
 export interface LifecycleTriggerResponseDto {
@@ -49,6 +73,10 @@ export function triggerEmployeeLifecycle(
 export function listApprovals(status?: ApprovalStatus): Promise<ApprovalDto[]> {
   const qs = status ? `?status=${encodeURIComponent(status)}` : '';
   return apiFetch<ApprovalDto[]>(`/api/v1/approvals${qs}`);
+}
+
+export function getApproval(id: number): Promise<ApprovalDto> {
+  return apiFetch<ApprovalDto>(`/api/v1/approvals/${id}`);
 }
 
 export function approveRequest(id: number, reason?: string): Promise<ApprovalDto> {

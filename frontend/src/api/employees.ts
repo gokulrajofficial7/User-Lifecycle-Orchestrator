@@ -2,6 +2,7 @@ import { apiFetch } from './client';
 import type { BackendEmployeeStatus } from '@/lib/employeeStatus';
 
 export type EmploymentType = 'FULL_TIME' | 'INTERN' | 'CONTRACTOR';
+export type AccountSecurityStatus = 'ACTIVE' | 'SUSPENDED';
 
 export interface EmployeeDto {
   id: number;
@@ -20,6 +21,13 @@ export interface EmployeeDto {
   expiryDate: string | null;
   employeeCode?: string;
   updatedAt?: string | null;
+  accountSecurityStatus?: AccountSecurityStatus;
+  suspendedAt?: string | null;
+  suspendedByName?: string | null;
+  suspensionReason?: string | null;
+  reactivatedAt?: string | null;
+  reactivatedByName?: string | null;
+  reactivationReason?: string | null;
 }
 
 export interface EmployeeRequestPayload {
@@ -91,5 +99,19 @@ export function updateEmployee(id: number, payload: EmployeeRequestPayload): Pro
 export function deleteEmployee(id: number): Promise<void> {
   return apiFetch<void>(`/api/v1/employees/${id}`, {
     method: 'DELETE',
+  });
+}
+
+export function suspendEmployee(id: number, reason: string): Promise<EmployeeDto> {
+  return apiFetch<EmployeeDto>(`/api/v1/employees/${id}/suspend`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function reactivateEmployee(id: number, reason: string): Promise<EmployeeDto> {
+  return apiFetch<EmployeeDto>(`/api/v1/employees/${id}/reactivate`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
   });
 }

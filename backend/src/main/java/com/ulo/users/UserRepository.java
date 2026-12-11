@@ -14,4 +14,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     List<User> findAllByRoleOrderByNameAsc(Role role);
+
+    long countByRoleAndActiveTrueAndAccountSecurityStatus(Role role, AccountSecurityStatus accountSecurityStatus);
 }

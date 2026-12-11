@@ -34,13 +34,16 @@ public class EmployeeController {
 
     private final EmployeeService employeeService;
     private final ApprovalService approvalService;
+    private final AccountSecurityService accountSecurityService;
     private final ApiRateLimiter apiRateLimiter;
 
     public EmployeeController(EmployeeService employeeService,
                               ApprovalService approvalService,
+                              AccountSecurityService accountSecurityService,
                               ApiRateLimiter apiRateLimiter) {
         this.employeeService = employeeService;
         this.approvalService = approvalService;
+        this.accountSecurityService = accountSecurityService;
         this.apiRateLimiter = apiRateLimiter;
     }
 
@@ -115,5 +118,29 @@ public class EmployeeController {
     ) {
         apiRateLimiter.checkAndConsume("emp-trigger:" + principal.id(), 20, 60);
         return approvalService.triggerLifecycle(id, request.trigger(), principal);
+    }
+
+    @PostMapping("/{id}/suspend")
+    @PreAuthorize("hasRole('HR_ADMIN')")
+    @Operation(summary = "Emergency-suspend an employee account and revoke all sessions and access")
+    public EmployeeResponse suspendAccount(
+            @PathVariable Long id,
+            @Valid @RequestBody AccountSecurityActionRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        apiRateLimiter.checkAndConsume("emp-suspend:" + principal.id(), 20, 60);
+        return accountSecurityService.suspendAccount(id, request.reason(), principal);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    @PreAuthorize("hasRole('HR_ADMIN')")
+    @Operation(summary = "Reactivate a suspended employee account (requires fresh login)")
+    public EmployeeResponse reactivateAccount(
+            @PathVariable Long id,
+            @Valid @RequestBody AccountSecurityActionRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        apiRateLimiter.checkAndConsume("emp-reactivate:" + principal.id(), 20, 60);
+        return accountSecurityService.reactivateAccount(id, request.reason(), principal);
     }
 }

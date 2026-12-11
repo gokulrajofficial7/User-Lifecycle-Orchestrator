@@ -18,6 +18,7 @@ import com.ulo.employees.EmployeeStatus;
 import com.ulo.notifications.NotificationService;
 import com.ulo.policies.PolicyActionType;
 import com.ulo.policies.PolicySimulationResponse;
+import com.ulo.users.AccountSecurityStatus;
 import com.ulo.users.Role;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -200,6 +201,26 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
                         "PROVISIONING_TASK",
                         String.valueOf(task.getId()),
                         Map.of("reason", "approval_" + task.getApprovalRequest().getStatus().name())
+                );
+                continue;
+            }
+
+            boolean isProvisioningOp = task.getOperation() == PolicyActionType.ADD_TO_TEAM
+                    || task.getOperation() == PolicyActionType.ASSIGN_ROLE
+                    || task.getOperation() == PolicyActionType.SEND_EMAIL
+                    || task.getOperation() == PolicyActionType.NOTIFY;
+            if (isProvisioningOp && employee.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED) {
+                task.setStatus(ProvisioningTaskStatus.CANCELLED);
+                task.setLockedUntil(null);
+                task.setErrorCode("ACCOUNT_SUSPENDED");
+                task.setErrorMessage("Skipped provisioning because employee account is suspended");
+                taskRepository.save(task);
+                auditService.record(
+                        actor,
+                        "PROVISIONING_TASK_CANCELLED",
+                        "PROVISIONING_TASK",
+                        String.valueOf(task.getId()),
+                        Map.of("reason", "account_suspended", "employeeId", employee.getId())
                 );
                 continue;
             }

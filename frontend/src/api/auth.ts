@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from '@/api/config';
 import type { AuthUser } from '@/stores/authStore';
 
 export interface LoginRequest {
@@ -18,6 +19,7 @@ export interface ProblemDetail {
   status?: number;
   detail?: string;
   instance?: string;
+  correlationId?: string;
   errors?: Record<string, string>;
   fieldErrors?: Record<string, string>;
 }
@@ -25,19 +27,40 @@ export interface ProblemDetail {
 export class AuthApiError extends Error {
   readonly status: number;
   readonly fieldErrors?: Record<string, string>;
+  readonly correlationId?: string;
 
-  constructor(message: string, status: number, fieldErrors?: Record<string, string>) {
+  constructor(
+    message: string,
+    status: number,
+    fieldErrors?: Record<string, string>,
+    correlationId?: string,
+  ) {
     super(message);
     this.name = 'AuthApiError';
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.correlationId = correlationId;
   }
 }
 
-function getApiBaseUrl(): string {
-  const base = import.meta.env.VITE_API_BASE_URL ?? '';
-  return base.replace(/\/+$/, '');
+const LOGIN_TIMEOUT_MS = 15000;
+const LOGOUT_TIMEOUT_MS = 5000;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
+
+// Centralized API base URL lives in @/api/config.ts
 
 async function parseProblemDetail(response: Response): Promise<ProblemDetail | null> {
   try {
@@ -55,17 +78,24 @@ async function parseProblemDetail(response: Response): Promise<ProblemDetail | n
 export async function loginWithCredentials(payload: LoginRequest): Promise<LoginResponse> {
   let response: Response;
   try {
-    response = await fetch(`${getApiBaseUrl()}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+    response = await fetchWithTimeout(
+      `${getApiBaseUrl()}/api/v1/auth/login`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
-  } catch {
+      LOGIN_TIMEOUT_MS,
+    );
+  } catch (err) {
+    const isTimeout = err instanceof DOMException && err.name === 'AbortError';
     throw new AuthApiError(
-      'Unable to reach the authentication server. Check your connection and try again.',
+      isTimeout
+        ? 'Authentication request timed out. Check that the backend is responsive and try again.'
+        : 'Unable to reach the authentication server. Check your connection and try again.',
       0,
     );
   }
@@ -73,14 +103,17 @@ export async function loginWithCredentials(payload: LoginRequest): Promise<Login
   if (!response.ok) {
     const problem = await parseProblemDetail(response);
     const fieldErrors = problem?.fieldErrors ?? problem?.errors;
+    const correlationId = problem?.correlationId;
 
     if (response.status === 401) {
-      throw new AuthApiError(problem?.detail || 'Invalid credentials', 401);
+      throw new AuthApiError(problem?.detail || 'Invalid credentials', 401, undefined, correlationId);
     }
     if (response.status === 429) {
       throw new AuthApiError(
         problem?.detail || 'Too many sign-in attempts. Please wait and try again.',
         429,
+        undefined,
+        correlationId,
       );
     }
     if (response.status === 400) {
@@ -88,19 +121,34 @@ export async function loginWithCredentials(payload: LoginRequest): Promise<Login
         problem?.detail || 'Please check the highlighted fields and try again.',
         400,
         fieldErrors,
+        correlationId,
       );
     }
 
-    if (response.status >= 500 && !problem?.detail) {
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
       throw new AuthApiError(
-        'Authentication service is unavailable. Ensure the backend server is running and try again.',
-        503,
+        problem?.detail ||
+          'Authentication service is unavailable. Ensure the backend server is running and try again.',
+        response.status,
+        undefined,
+        correlationId,
+      );
+    }
+
+    if (response.status >= 500) {
+      throw new AuthApiError(
+        problem?.detail || 'Server error while signing in. Please try again.',
+        response.status,
+        undefined,
+        correlationId,
       );
     }
 
     throw new AuthApiError(
       problem?.detail || `Authentication failed (${response.status}).`,
       response.status,
+      undefined,
+      correlationId,
     );
   }
 
@@ -169,10 +217,18 @@ async function postAuthJson<T>(path: string, body: unknown, accessToken?: string
 
   if (!response.ok) {
     const problem = await parseProblemDetail(response);
-    if (response.status >= 500 && !problem?.detail) {
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
       throw new AuthApiError(
-        'Authentication service is unavailable. Ensure the backend server is running and try again.',
-        503,
+        problem?.detail ||
+          'Authentication service is unavailable. Ensure the backend server is running and try again.',
+        response.status,
+      );
+    }
+
+    if (response.status >= 500) {
+      throw new AuthApiError(
+        problem?.detail || 'Server error while signing in. Please try again.',
+        response.status,
       );
     }
     throw new AuthApiError(
@@ -195,13 +251,17 @@ async function postAuthJson<T>(path: string, body: unknown, accessToken?: string
 export async function logoutSession(accessToken: string): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(`${getApiBaseUrl()}/api/v1/auth/logout`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        Accept: 'application/json',
+    response = await fetchWithTimeout(
+      `${getApiBaseUrl()}/api/v1/auth/logout`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: 'application/json',
+        },
       },
-    });
+      LOGOUT_TIMEOUT_MS,
+    );
   } catch {
     throw new AuthApiError('Unable to reach the authentication server during logout.', 0);
   }

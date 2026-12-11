@@ -2,6 +2,7 @@ package com.ulo.auth;
 
 import com.ulo.audit.AuditService;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,11 +59,17 @@ public class AuthController {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring("Bearer ".length()).trim();
-            Claims claims = jwtService.parseAndValidate(token);
-            tokenRevocationService.revoke(
-                    claims.getId(),
-                    claims.getExpiration() != null ? claims.getExpiration().toInstant() : null
-            );
+            if (!token.isEmpty()) {
+                try {
+                    Claims claims = jwtService.parseAndValidate(token);
+                    tokenRevocationService.revoke(
+                            claims.getId(),
+                            claims.getExpiration() != null ? claims.getExpiration().toInstant() : null
+                    );
+                } catch (JwtException | IllegalArgumentException ignored) {
+                    // Token is already invalid or expired; client session still clears cleanly.
+                }
+            }
         }
         if (principal != null) {
             auditService.record(

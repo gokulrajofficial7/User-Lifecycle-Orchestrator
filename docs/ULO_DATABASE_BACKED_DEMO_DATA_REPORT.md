@@ -46,3 +46,30 @@
 - **VERIFIED:** Auth/JWT, `HR_ADMIN` & `MANAGER` RBAC, MySQL 9.7 `ulo_db` persistence, Flyway `V1`–`V14`, idempotent `DemoDataSeeder`, fresh employee creation, Joiner, Mover, Leaver, Approvals, Access/Provisioning queue, Audit listing & SHA-256 verification.
 - **NOT IMPLEMENTED / PLACEHOLDER:** `/workflows`, `/residue`, and `/reports` backend listing/analytics endpoints (kept as honest placeholders).
 - **UNCONFIGURED (EXTERNAL):** Live GitHub, Discord, Slack, and Email API calls (require provider tokens).
+
+
+---
+
+## 10. Scheduled Lifecycle Request Generator & Notification Enhancement (Flyway `V22`)
+- **Scheduler Architecture:** `ScheduledLifecycleRequestJob` (`@ConditionalOnProperty("ulo.request-generator.enabled")`) + `ScheduledLifecycleRequestService` + `RequestGeneratorProperties` (`ulo.request-generator.*`).
+- **Idempotency & Concurrency:** Flyway `V22__create_scheduled_request_windows.sql` adds `scheduled_request_windows` with `UNIQUE (window_key)` and pessimistic row locking (`findByWindowKeyForUpdate`) so restarts and concurrent instances never create duplicate requests in the same window.
+- **Lifecycle & Notification Integration:** Uses `ApprovalService.triggerLifecycle(...)` with `PolicyEvaluationService` and `EmployeeRepository` eligibility filtering (active, non-revoked, manager-assigned, no existing `PENDING` approval, 24h repeat cooldown). `ApprovalService.triggerLifecycle(...)` now notifies both the assigned `MANAGER` and `HR_ADMIN` users via `NotificationService` (`dedupeKey = "approval:pending:" + id`).
+- **Synthetic-Data Provenance & UI Cleanup:** Local demonstration records remain fictional TechNova employees/requests tracked internally in `scheduled_request_windows` and `audit_logs` (`SCHEDULED_REQUEST_GENERATED`). User-facing `DemoEmployee` / `DemoJoiner` display suffixes and `"local demo mode"` label were cleaned in `V22`, `application.yml`, `DemoDataProperties`, and `IntegrationsPage.tsx`.
+
+
+### Extension Summary (4–5 Requests/Hour, 48-Hour Expiry, User Deactivation & Login Suggestions)
+- **Random Access Request Generation (`V23`):** `ScheduledLifecycleRequestService` plans `minPerWindow=4` to `maxPerWindow=5` slots per hourly bucket (`window_bucket`, `slot_index`, `target_slots`) at distinct random timestamps across the hour, selecting different eligible employees across lifecycle triggers and `GITHUB` / `DISCORD` / `SLACK` catalog resources.
+- **48-Hour Approval Expiry:** `ApprovalService` (`APPROVAL_TTL_HOURS = 48L`) and `EmployeePortalService` persist `expires_at = created_at + 48h`. `ApprovalExpiryJob` marks overdue `PENDING` requests as `EXPIRED`, audits `APPROVAL_EXPIRED`, and blocks late approvals (`ConflictException`).
+- **HR_ADMIN vs. MANAGER Permissions:** `HR_ADMIN` sees organization-wide requests and can suspend/reactivate accounts; `MANAGER` sees only direct-report requests and cannot suspend/reactivate accounts.
+- **Suspicious User Suspension & Reinstatement:** `AccountSecurityService` sets `AccountSecurityStatus.SUSPENDED`, increments `token_version` (immediately invalidating existing JWTs in `JwtAuthenticationFilter`), blocks new logins/requests, cancels pending approvals and provisioning tasks, queues active/pending-invite grant revocations via the transactional outbox, and records immutable audit events. Reinstatement requires `HR_ADMIN`, a mandatory reason, and does not auto-restore revoked external grants or old JWTs.
+- **Login Username Suggestions:** `/login` initializes empty `email: ""` and `password: ""` with `<form autoComplete="off">`, `#login-email` `autoComplete="username"` (enabling browser saved-username suggestions on focus/click), and `#login-password` `autoComplete="off"` (cleared on failed login and logout).
+
+- **Real-Time 60-Minute Observation (`2026-12-11T10@UTC`, `PT1H`, `4–5/hr`):**
+  - **Window:** `2026-12-11 10:00:00 UTC` – `11:00:00 UTC` (`15:30–16:30 IST`), `timeZone=UTC`, `interval=PT1H`, `randomDelay=PT55M`, `minPerWindow=4`, `maxPerWindow=5`.
+  - **Planned Target:** `5` slots (`2026-12-11T10@UTC#0..#4`), **Actual Created:** `5` (`PENDING` application access requests only; `0` JOINER/MOVER/LEAVER lifecycle requests; `0` duplicates):
+    - `#0` (`10:10:01Z`): `Aditya Joshi` (`employeeId=15`), `DISCORD`, `approvalId=34`, `expiresAt=2026-12-13 10:10:01Z`
+    - `#1` (`10:19:02Z`): `Rahul Kumar` (`employeeId=3`), `SLACK`, `approvalId=35`, `expiresAt=2026-12-13 10:19:02Z`
+    - `#2` (`10:43:31Z`): `Sneha Iyer` (`employeeId=12`), `GITHUB`, `approvalId=36`, `expiresAt=2026-12-13 10:43:31Z`
+    - `#3` (`10:45:16Z`): `Nithya M` (`employeeId=8`), `SLACK`, `approvalId=37`, `expiresAt=2026-12-13 10:45:16Z`
+    - `#4` (`10:47:31Z`): `Kavita Reddy` (`employeeId=20`), `DISCORD`, `approvalId=38`, `expiresAt=2026-12-13 10:47:31Z`
+  - **Backend Health & Audit Chain:** `/api/v1/health` = `{"status":"UP","ready":true,"profile":"mysql","database":"UP"}`; `/api/v1/audit/verify` = `valid: true` across `469` SHA-256 hash-chained entries.

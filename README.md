@@ -256,6 +256,19 @@ Use the included launcher script once MySQL is running on port `3306`:
 .\START_ULO.ps1
 ```
 
+`START_ULO.ps1` verifies `java`, `mvnw.cmd`, `node`, `npm`, and MySQL (`127.0.0.1:3306`), enforces `SPRING_PROFILES_ACTIVE=mysql` (never silently falling back to in-memory H2), checks port `8080` ownership (reusing an already-healthy ULO `mysql` backend or failing safely if an unrelated process owns the port), waits for `GET http://localhost:8080/api/v1/health` to report `ready: true`, and only then starts/verifies the Vite frontend on `http://localhost:5173`.
+
+- **Backend Health Check:** `GET http://localhost:8080/api/v1/health` (returns `status`, `ready`, `profile`, `database`)
+- **Required Profile:** `mysql` (`SPRING_PROFILES_ACTIVE=mysql`)
+- **Required Environment Variables:** `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` (minimum 64 chars), `CORS_ALLOWED_ORIGINS=http://localhost:5173`, `ULO_CONNECTORS_SIMULATED_MODE=true`
+- **Logs:** `logs/ulo-backend.log` / `logs/ulo-backend.err.log` and `logs/ulo-frontend.log`
+- **Shutdown:** Run `.\STOP_ULO.ps1` to stop tracked ULO process trees cleanly without affecting unrelated processes.
+
+#### Troubleshooting
+- **Port `8080` Conflict:** `START_ULO.ps1` prints the owning PID and process name if a non-ULO process occupies port `8080`. Inspect it (`Get-Process -Id <PID>`) and stop only if safe, or free port `8080` before retrying.
+- **MySQL Unavailable:** If `127.0.0.1:3306` is unreachable, startup aborts immediately. Start your MySQL service (`Start-Service MySQL*`) and verify `ulo_db` is reachable before re-running `.\START_ULO.ps1`.
+- **Inspecting Logs:** `Get-Content .\logs\ulo-backend.log -Tail 50`
+
 Or start backend and frontend manually in separate terminals:
 
 ```powershell

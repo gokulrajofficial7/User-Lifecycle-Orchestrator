@@ -202,6 +202,14 @@ html[data-contrast='high'] .text-secondary-text {
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    font-family: inherit;
+    font-size: inherit;
+    -webkit-text-fill-color: var(--color-text-primary);
+  }
 }
 
 @layer utilities {

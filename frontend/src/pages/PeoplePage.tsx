@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Pencil, Plus, RefreshCw, ShieldOff, Trash2 } from 'lucide-react';
+import { AlertCircle, Pencil, Plus, RefreshCw, ShieldAlert, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
 import { ApiError } from '@/api/client';
 import { triggerEmployeeLifecycle, listApprovals } from '@/api/approvals';
 import { listAuditLogs } from '@/api/audit';
-import { deleteEmployee, getEmployee, listEmployees, type EmployeeDto } from '@/api/employees';
+import {
+  deleteEmployee,
+  getEmployee,
+  listEmployees,
+  reactivateEmployee,
+  suspendEmployee,
+  type EmployeeDto,
+} from '@/api/employees';
 import { listAccessGrants, revokeAccessGrant, type AccessGrantDto } from '@/api/grants';
 import type { PolicyTrigger } from '@/api/policies';
 import { listProvisioningTasks } from '@/api/provisioning';
@@ -44,6 +51,51 @@ export function PeoplePage() {
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeDto | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [revokeGrantTarget, setRevokeGrantTarget] = useState<AccessGrantDto | null>(null);
+  const [securityDialogMode, setSecurityDialogMode] = useState<'suspend' | 'reactivate' | null>(null);
+  const [securityReason, setSecurityReason] = useState('');
+  const [securityError, setSecurityError] = useState<string | null>(null);
+
+  const securityMutation = useMutation({
+    mutationFn: ({
+      id,
+      mode,
+      reason,
+    }: {
+      id: number;
+      mode: 'suspend' | 'reactivate';
+      reason: string;
+    }) => (mode === 'suspend' ? suspendEmployee(id, reason) : reactivateEmployee(id, reason)),
+    onSuccess: async (updated, vars) => {
+      pushToast({
+        variant: 'success',
+        title: vars.mode === 'suspend' ? 'Account suspended' : 'Account reactivated',
+        description:
+          vars.mode === 'suspend'
+            ? `${updated.name}'s sessions were invalidated and access revocations queued.`
+            : `${updated.name} can sign in again with fresh credentials.`,
+      });
+      setSelectedEmployee(updated);
+      setSecurityDialogMode(null);
+      setSecurityReason('');
+      setSecurityError(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['employees'] }),
+        queryClient.invalidateQueries({ queryKey: ['employee-drawer'] }),
+        queryClient.invalidateQueries({ queryKey: ['grants'] }),
+        queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+        queryClient.invalidateQueries({ queryKey: ['provisioning'] }),
+      ]);
+    },
+    onError: (err) => {
+      const msg = err instanceof ApiError ? err.message : 'Unable to update account security status.';
+      setSecurityError(msg);
+      pushToast({
+        variant: 'error',
+        title: 'Security update failed',
+        description: msg,
+      });
+    },
+  });
 
   const revokeGrantMutation = useMutation({
     mutationFn: (grantId: number) =>
@@ -514,6 +566,9 @@ export function PeoplePage() {
             {selectedStatus && (
               <div className="flex flex-wrap items-center gap-3">
                 <Pill status={selectedStatus.pillStatus} label={selectedStatus.label} />
+                {selectedEmployee.accountSecurityStatus === 'SUSPENDED' && (
+                  <Pill status="failed" label="Account Suspended" />
+                )}
                 <span className="font-mono text-[0.8125rem] tabular-nums text-secondary-text">
                   {selectedEmployee.employeeCode
                     ? `${selectedEmployee.employeeCode} · ID #${selectedEmployee.id}`
@@ -616,6 +671,99 @@ export function PeoplePage() {
                   </Button>
                 )}
               </div>
+            </div>
+
+            {/* Account Security Status & Emergency Controls */}
+            <div className="rounded-md border border-border-light bg-surface p-4 text-[0.8125rem]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-primary-text">Account Security</p>
+                <Pill
+                  status={
+                    selectedEmployee.accountSecurityStatus === 'SUSPENDED' ? 'failed' : 'provisioned'
+                  }
+                  label={
+                    selectedEmployee.accountSecurityStatus === 'SUSPENDED'
+                      ? 'SUSPENDED'
+                      : 'ACTIVE'
+                  }
+                />
+              </div>
+
+              {selectedEmployee.accountSecurityStatus === 'SUSPENDED' ? (
+                <div className="mt-2.5 space-y-2 rounded border border-status-failed-dot/30 bg-status-failed-bg p-3 text-status-failed-text">
+                  <p className="font-medium">
+                    Emergency suspension is active. All sessions are invalidated and provisioning is blocked.
+                  </p>
+                  <p>
+                    <span className="font-medium">Suspended by:</span>{' '}
+                    {selectedEmployee.suspendedByName ?? 'HR Admin'}
+                    {selectedEmployee.suspendedAt
+                      ? ` (${new Date(selectedEmployee.suspendedAt).toLocaleString()})`
+                      : ''}
+                  </p>
+                  {selectedEmployee.suspensionReason && (
+                    <p>
+                      <span className="font-medium">Reason:</span>{' '}
+                      {selectedEmployee.suspensionReason}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-2 text-secondary-text">
+                  <p>Account authentication is active and permitted for authorized workflows.</p>
+                  {selectedEmployee.reactivatedAt && (
+                    <p className="mt-1">
+                      Last reactivated by {selectedEmployee.reactivatedByName ?? 'HR Admin'} on{' '}
+                      {new Date(selectedEmployee.reactivatedAt).toLocaleString()}
+                      {selectedEmployee.reactivationReason
+                        ? ` — ${selectedEmployee.reactivationReason}`
+                        : ''}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {isHrAdmin && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {selectedEmployee.accountSecurityStatus === 'SUSPENDED' ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={securityMutation.isPending}
+                      onClick={() => {
+                        setSecurityReason('');
+                        setSecurityError(null);
+                        setSecurityDialogMode('reactivate');
+                      }}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      Reactivate Account
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={
+                        securityMutation.isPending ||
+                        selectedEmployee.email.toLowerCase() === (user?.email ?? '').toLowerCase()
+                      }
+                      title={
+                        selectedEmployee.email.toLowerCase() === (user?.email ?? '').toLowerCase()
+                          ? 'Administrators cannot suspend their own account'
+                          : 'Emergency-suspend account and revoke all sessions'
+                      }
+                      onClick={() => {
+                        setSecurityReason('');
+                        setSecurityError(null);
+                        setSecurityDialogMode('suspend');
+                      }}
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                      Suspend Account
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Access Grants Section */}
@@ -816,6 +964,75 @@ export function PeoplePage() {
         variant="danger"
         isLoading={revokeGrantMutation.isPending}
       />
+
+      <ConfirmDialog
+        open={securityDialogMode !== null}
+        onClose={() => {
+          setSecurityDialogMode(null);
+          setSecurityError(null);
+        }}
+        onConfirm={() => {
+          if (!selectedEmployee || !securityDialogMode || securityMutation.isPending) return;
+          const trimmed = securityReason.trim();
+          if (trimmed.length < 3) {
+            setSecurityError('Please provide a reason (at least 3 characters).');
+            return;
+          }
+          setSecurityError(null);
+          securityMutation.mutate({
+            id: selectedEmployee.id,
+            mode: securityDialogMode,
+            reason: trimmed,
+          });
+        }}
+        title={
+          securityDialogMode === 'suspend'
+            ? 'Suspend Employee Account?'
+            : 'Reactivate Employee Account?'
+        }
+        description={
+          selectedEmployee
+            ? securityDialogMode === 'suspend'
+              ? `WARNING: Suspending ${selectedEmployee.name} (${selectedEmployee.email}) will immediately block application login, invalidate all existing JWT sessions, cancel pending provisioning, and queue external access revocations.`
+              : `Reactivating ${selectedEmployee.name} (${selectedEmployee.email}) restores login eligibility. Previously invalidated tokens remain unusable, so the user must sign in again.`
+            : ''
+        }
+        confirmLabel={
+          securityDialogMode === 'suspend' ? 'Confirm Suspension' : 'Confirm Reactivation'
+        }
+        variant={securityDialogMode === 'suspend' ? 'danger' : 'primary'}
+        isLoading={securityMutation.isPending}
+      >
+        <div className="space-y-1.5">
+          <label
+            htmlFor="account-security-reason"
+            className="block text-[0.8125rem] font-medium text-primary-text"
+          >
+            {securityDialogMode === 'suspend' ? 'Suspension reason' : 'Reactivation reason'}{' '}
+            <span className="text-status-failed-text">*</span>
+          </label>
+          <textarea
+            id="account-security-reason"
+            rows={2}
+            value={securityReason}
+            onChange={(e) => {
+              setSecurityReason(e.target.value);
+              if (securityError) setSecurityError(null);
+            }}
+            placeholder={
+              securityDialogMode === 'suspend'
+                ? 'Describe suspicious activity or emergency reason'
+                : 'Explain why account access is being restored'
+            }
+            className="w-full rounded-sm border border-border-medium bg-surface p-2.5 text-[0.8125rem] text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          />
+          {securityError && (
+            <p role="alert" className="text-[0.8125rem] text-status-failed-text">
+              {securityError}
+            </p>
+          )}
+        </div>
+      </ConfirmDialog>
 
       {/* Employee Create / Edit Form Drawer */}
       <EmployeeFormDrawer

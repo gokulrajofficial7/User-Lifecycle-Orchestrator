@@ -33,6 +33,7 @@ import com.ulo.provisioning.ProvisioningTask;
 import com.ulo.provisioning.ProvisioningTaskRepository;
 import com.ulo.provisioning.ProvisioningTaskStatus;
 import com.ulo.auth.UserPrincipal;
+import com.ulo.users.AccountSecurityStatus;
 import com.ulo.users.User;
 import com.ulo.users.UserRepository;
 import org.springframework.stereotype.Service;
@@ -148,6 +149,9 @@ public class EmployeePortalService {
     @Transactional
     public ApprovalResponse submitAccessRequest(UserPrincipal principal, EmployeeAccessRequestPayload payload) {
         Employee employee = resolveEmployee(principal);
+        if (employee.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED) {
+            throw new ConflictException("Suspended accounts cannot submit access requests.");
+        }
         User requester = userRepository.findById(principal.id())
                 .orElseThrow(() -> new ResourceNotFoundException("User account not found."));
 
@@ -168,7 +172,7 @@ public class EmployeePortalService {
         request.setPlanVersion(employee.getPlanVersion() != null ? employee.getPlanVersion() : 0L);
         request.setPlanJson(serializePlan(plan));
         request.setDecisionReason(reason);
-        request.setExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS));
+        request.setExpiresAt(Instant.now().plus(48, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS));
 
         ApprovalRequest saved = approvalRequestRepository.save(request);
 

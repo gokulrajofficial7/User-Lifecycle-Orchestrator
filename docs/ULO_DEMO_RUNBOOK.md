@@ -49,3 +49,23 @@ Open **http://localhost:5173/login** in your browser.
 6. **Mover Workflow (`/people` & `/approvals`):** As `HR_ADMIN`, open `Divya S` (`TN-1002`), click **Edit**, update her role to `Team Lead`, and save. Show that her old role remains recorded in the audit log while her current profile updates.
 7. **Leaver Workflow (`/people` & `/access`):** Open `Rahul Kumar` (`TN-1003`), click **Trigger Leaver** (`Auto-Revoking`), then open **Access & Expiry** -> **Provisioning queue** to show the `GITHUB REMOVE_FROM_TEAM` task. Explain honestly that external connectors (GitHub, Discord, Slack, Email) are marked `UNCONFIGURED` / `DEAD` when provider API tokens are not supplied, so ULO never fakes external SaaS revocation.
 8. **Audit Log & Hash-Chain Verification (`/audit`):** Open **Audit Log** as `HR_ADMIN`, show the green **Chain verified** banner, click an entry row to inspect its redacted canonical JSON payload and SHA-256 hashes, and explain that `MANAGER` accounts are blocked from viewing this ledger.
+
+
+## 6. Scheduled Lifecycle Request Generator (`ulo.request-generator`)
+- **Purpose:** Generates at most **one** realistic lifecycle request per configured time window (default `PT1H`) at a randomized delay (`PT50M`) within the window, using `ApprovalService.triggerLifecycle(...)` so policy evaluation, approvals, notifications, and SHA-256 audit logs run identically to UI actions.
+- **Configuration (`application.yml` / `application-mysql.yml`):**
+  - `ulo.request-generator.enabled` (`false` by default in `application.yml`; `true` in `application-mysql.yml`, override via `ULO_REQUEST_GENERATOR_ENABLED=false` to disable immediately without code changes)
+  - `ulo.request-generator.interval` (`PT1H`)
+  - `ulo.request-generator.random-delay` (`PT50M`)
+  - `ulo.request-generator.max-per-window` (`1`)
+  - `ulo.request-generator.allowed-triggers` (`JOINER,MOVER,LEAVER`)
+  - `ulo.request-generator.time-zone` (`UTC`)
+- **Accelerated Local Verification Mode:** Override `ULO_REQUEST_GENERATOR_INTERVAL=PT30S`, `ULO_REQUEST_GENERATOR_RANDOM_DELAY=PT5S`, `ULO_REQUEST_GENERATOR_POLL_MS=5000` when starting the backend to verify window planning, execution, notifications, and restart idempotency within ~30 seconds without modifying production defaults.
+- **Connector Boundaries:** External integrations remain unconfigured/simulated unless real provider credentials are supplied; no fake external provisioning/revocation success is claimed.
+
+
+## 7. Operational Guide — Access Requests, 48h Expiry, Suspension & Login Suggestions
+- **Random Access Requests:** With `ULO_REQUEST_GENERATOR_ENABLED=true`, 4–5 requests are planned per hourly window (`PT1H`, `PT55M` spread) at varying random timestamps and executed through `ApprovalService`. Disable anytime via `ULO_REQUEST_GENERATOR_ENABLED=false`.
+- **Approving / Rejecting Requests:** Open `/approvals` as `HR_ADMIN` (org-wide) or `MANAGER` (direct reports only), inspect the requested resource and 48-hour expiry deadline, then click **Approve** or **Reject** (rejection preserves the record as `REJECTED` with reason).
+- **Suspending a Suspicious User:** As `HR_ADMIN` on `/people`, open the employee drawer -> **Account Security** -> **Suspend Account**, enter a mandatory reason, and confirm. Existing JWTs fail immediately (`401`), new logins fail (`403`), pending tasks are cancelled, and active grants are queued for verified revocation. **Reactivate Account** restores authentication only (not previously revoked grants).
+- **Testing Login Username Suggestions:** Open `http://localhost:5173/login` in Chrome; both fields start blank. Click **Work email** to view browser-saved username suggestions without pre-populating the password.

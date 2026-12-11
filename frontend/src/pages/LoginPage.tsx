@@ -110,7 +110,7 @@ export function LoginPage() {
   }
 
   const onSubmit = async (values: LoginFormValues) => {
-    if (rateLimitSeconds > 0) return;
+    if (isSubmitting || rateLimitSeconds > 0) return;
     setServerError(null);
 
     try {
@@ -131,6 +131,7 @@ export function LoginPage() {
           : fallback;
       navigate(destination, { replace: true });
     } catch (error) {
+      setValue('password', '');
       if (error instanceof AuthApiError) {
         if (error.fieldErrors) {
           for (const [field, message] of Object.entries(error.fieldErrors)) {
@@ -139,11 +140,22 @@ export function LoginPage() {
             }
           }
         }
-        if (error.status === 0 || error.status >= 502) {
+        if (
+          error.status === 0 ||
+          error.status === 502 ||
+          error.status === 503 ||
+          error.status === 504
+        ) {
           setServerError({
             kind: 'unreachable',
             title: 'Cannot reach the server',
             detail: 'Check that the backend is running, then try again.',
+          });
+        } else if (error.status >= 500) {
+          setServerError({
+            kind: 'generic',
+            title: 'Server error',
+            detail: error.message || 'An internal server error occurred. Please try again.',
           });
         } else if (error.status === 429) {
           setRateLimitSeconds(60);
@@ -302,9 +314,9 @@ export function LoginPage() {
                 <form
                   ref={formRef}
                   key={logoutNonce}
+                  autoComplete="off"
                   onSubmit={handleSubmit(onSubmit)}
                   noValidate
-                  autoComplete="on"
                   className="mt-[1.5rem] space-y-[1.25rem]"
                 >
                   <div className="space-y-[0.375rem]">
@@ -366,7 +378,7 @@ export function LoginPage() {
                       <input
                         id="login-password"
                         type={showPassword ? 'text' : 'password'}
-                        autoComplete="current-password"
+                        autoComplete="off"
                         disabled={isSubmitting || isRateLimited}
                         placeholder="Enter your password"
                         aria-invalid={Boolean(errors.password || hasCredentialError)}

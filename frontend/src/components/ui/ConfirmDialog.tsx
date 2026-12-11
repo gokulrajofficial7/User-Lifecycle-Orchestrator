@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from './Button';
@@ -14,6 +14,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'primary' | 'danger';
   isLoading?: boolean;
+  children?: ReactNode;
 }
 
 /**
@@ -29,11 +30,16 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   variant = 'primary',
   isLoading = false,
+  children,
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const isLoadingRef = useRef(isLoading);
+  onCloseRef.current = onClose;
+  isLoadingRef.current = isLoading;
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -43,9 +49,9 @@ export function ConfirmDialog({
     cancelRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isLoading) {
+      if (event.key === 'Escape' && !isLoadingRef.current) {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -57,7 +63,7 @@ export function ConfirmDialog({
         requestAnimationFrame(() => trigger.focus());
       }
     };
-  }, [open, isLoading, onClose]);
+  }, [open]);
 
   const transition = shouldReduceMotion ? REDUCED_TRANSITION : SPRING_SNAPPY;
 
@@ -104,6 +110,7 @@ export function ConfirmDialog({
                 >
                   {description}
                 </p>
+                {children && <div className="mt-3">{children}</div>}
               </div>
             </div>
             <div className="mt-5 flex items-center justify-end gap-2">

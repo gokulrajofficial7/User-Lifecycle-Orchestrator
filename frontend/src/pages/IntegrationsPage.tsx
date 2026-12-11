@@ -172,7 +172,7 @@ export function IntegrationsPage() {
                           {item.executionMode === 'REAL'
                             ? 'Real provider (env configured)'
                             : item.executionMode === 'SIMULATED'
-                              ? 'Simulated (local demo mode)'
+                              ? 'Simulated (local sandbox)'
                               : item.configuredViaEnv
                                 ? 'Env credentials present'
                                 : 'Unconfigured (env missing)'}

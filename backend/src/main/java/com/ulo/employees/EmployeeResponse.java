@@ -1,5 +1,6 @@
 package com.ulo.employees;
 
+import com.ulo.users.AccountSecurityStatus;
 import com.ulo.users.User;
 
 import java.time.Instant;
@@ -21,7 +22,14 @@ public record EmployeeResponse(
         LocalDate startDate,
         LocalDate expiryDate,
         String employeeCode,
-        Instant updatedAt
+        Instant updatedAt,
+        AccountSecurityStatus accountSecurityStatus,
+        Instant suspendedAt,
+        String suspendedByName,
+        String suspensionReason,
+        Instant reactivatedAt,
+        String reactivatedByName,
+        String reactivationReason
 ) {
     public static EmployeeResponse from(Employee employee) {
         User manager = employee.getManager();
@@ -41,7 +49,14 @@ public record EmployeeResponse(
                 employee.getStartDate(),
                 employee.getExpiryDate(),
                 employee.getEmployeeCode(),
-                employee.getUpdatedAt()
+                employee.getUpdatedAt(),
+                employee.getAccountSecurityStatus(),
+                employee.getSuspendedAt(),
+                employee.getSuspendedByName(),
+                employee.getSuspensionReason(),
+                employee.getReactivatedAt(),
+                employee.getReactivatedByName(),
+                employee.getReactivationReason()
         );
     }
 }

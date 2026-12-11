@@ -13,12 +13,24 @@ import com.ulo.common.exception.ResourceNotFoundException;
 import com.ulo.employees.Employee;
 import com.ulo.employees.EmployeeRepository;
 import com.ulo.employees.EmployeeStatus;
+import com.ulo.users.AccountSecurityStatus;
+import com.ulo.grants.AccessGrant;
+import com.ulo.grants.AccessGrantRepository;
+import com.ulo.grants.AccessGrantService;
+import com.ulo.grants.AccessGrantStatus;
+import com.ulo.grants.RevocationInitiatorType;
+import com.ulo.grants.RevocationOperationStatus;
 import com.ulo.notifications.NotificationService;
+import com.ulo.policies.PolicyActionType;
+import com.ulo.policies.PolicyApp;
 import com.ulo.policies.PolicyEvaluationService;
 import com.ulo.policies.PolicyRepository;
 import com.ulo.policies.PolicySimulationRequest;
 import com.ulo.policies.PolicySimulationResponse;
 import com.ulo.policies.PolicyTrigger;
+import com.ulo.provisioning.ProvisioningTask;
+import com.ulo.provisioning.ProvisioningTaskRepository;
+import com.ulo.provisioning.ProvisioningTaskStatus;
 import com.ulo.users.Role;
 import com.ulo.users.User;
 import com.ulo.users.UserRepository;
@@ -32,16 +44,19 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class ApprovalService {
 
-    private static final long APPROVAL_TTL_HOURS = 72L;
+    private static final long APPROVAL_TTL_HOURS = 48L;
 
     private final ApprovalRequestRepository approvalRequestRepository;
     private final EmployeeRepository employeeRepository;
@@ -58,6 +73,12 @@ public class ApprovalService {
     private RecoveryEmailService recoveryEmailService;
     @Autowired(required = false)
     private ObjectProvider<GrantRemovalApprovalHandler> grantRemovalHandlerProvider;
+    @Autowired(required = false)
+    private ProvisioningTaskRepository provisioningTaskRepository;
+    @Autowired(required = false)
+    private AccessGrantRepository accessGrantRepository;
+    @Autowired(required = false)
+    private ObjectProvider<AccessGrantService> accessGrantServiceProvider;
 
     public ApprovalService(ApprovalRequestRepository approvalRequestRepository,
                            EmployeeRepository employeeRepository,
@@ -89,6 +110,9 @@ public class ApprovalService {
             throw new ForbiddenException("Access denied");
         }
 
+        if (employee.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED && trigger != PolicyTrigger.LEAVER) {
+            throw new ConflictException("Cannot trigger provisioning lifecycle while the account is suspended.");
+        }
         validateTriggerTransition(employee.getStatus(), trigger);
 
         // Cancel any superseded PENDING approvals for this employee
@@ -145,12 +169,22 @@ public class ApprovalService {
                     )
             );
 
-            if (notificationService != null && employee.getManager() != null) {
-                notificationService.notifyUser(
-                        employee.getManager().getId(),
+            if (notificationService != null) {
+                if (employee.getManager() != null) {
+                    notificationService.notifyUser(
+                            employee.getManager().getId(),
+                            "APPROVAL_PENDING",
+                            "Approval needed: " + employee.getName(),
+                            trigger.name() + " lifecycle plan v" + nextPlanVersion + " awaits your decision.",
+                            "APPROVAL",
+                            savedReq.getId(),
+                            "approval:pending:" + savedReq.getId()
+                    );
+                }
+                notificationService.notifyHrAdmins(
                         "APPROVAL_PENDING",
                         "Approval needed: " + employee.getName(),
-                        trigger.name() + " lifecycle plan v" + nextPlanVersion + " awaits your decision.",
+                        trigger.name() + " lifecycle plan v" + nextPlanVersion + " awaits review.",
                         "APPROVAL",
                         savedReq.getId(),
                         "approval:pending:" + savedReq.getId()
@@ -244,6 +278,11 @@ public class ApprovalService {
         approvalRequestRepository.save(req);
 
         Employee employee = req.getEmployee();
+        if (req.getTargetGrantId() == null
+                && req.getLifecycleAction() != PolicyTrigger.LEAVER
+                && employee.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED) {
+            throw new ConflictException("Cannot approve access provisioning while the account is suspended.");
+        }
         int tasksCreated = 0;
         if (req.getTargetGrantId() != null) {
             GrantRemovalApprovalHandler handler = grantRemovalHandlerProvider != null
@@ -358,34 +397,152 @@ public class ApprovalService {
         ApprovalRequest req = approvalRequestRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Approval request not found"));
         authorizeApprovalAccess(req, principal);
-        if (req.getStatus() != ApprovalStatus.PENDING) {
-            throw new ConflictException("Only PENDING approval requests can be cancelled");
+
+        if (req.getStatus() == ApprovalStatus.CANCELLED) {
+            return toResponse(req);
+        }
+        if (req.getStatus() != ApprovalStatus.PENDING && req.getStatus() != ApprovalStatus.APPROVED) {
+            throw new ConflictException("Approval request is already " + req.getStatus() + " and cannot be cancelled.");
         }
 
+        ApprovalStatus previousStatus = req.getStatus();
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         User actor = userRepository.findById(principal.id()).orElse(null);
+        Employee employee = req.getEmployee();
+        String reason = decision != null ? trimToNull(decision.reason()) : null;
+
+        List<Long> cancelledTaskIds = new ArrayList<>();
+        if (previousStatus == ApprovalStatus.APPROVED && provisioningTaskRepository != null) {
+            List<ProvisioningTask> tasks = provisioningTaskRepository.findAllByApprovalRequestIdForUpdate(req.getId());
+            for (ProvisioningTask task : tasks) {
+                if (task.getStatus() == ProvisioningTaskStatus.RUNNING) {
+                    throw new ConflictException(
+                            "Provisioning is currently running for this approval. Wait for completion and revoke active access if needed."
+                    );
+                }
+                if (task.getStatus() == ProvisioningTaskStatus.DONE && accessGrantRepository != null) {
+                    boolean activeGrantExists = accessGrantRepository
+                            .findFirstByEmployeeIdAndTargetSystemAndEntitlementKeyAndStatusIn(
+                                    employee.getId(),
+                                    task.getTargetSystem(),
+                                    task.getEntitlementKey(),
+                                    List.of(AccessGrantStatus.ACTIVE)
+                            )
+                            .isPresent();
+                    if (activeGrantExists) {
+                        throw new ConflictException(
+                                "Access has already been provisioned. Use Revoke Access instead."
+                        );
+                    }
+                }
+            }
+
+            RevocationInitiatorType initiatorType = principal.role() == Role.HR_ADMIN
+                    ? RevocationInitiatorType.HR_ADMIN_INITIATED_REVOCATION
+                    : RevocationInitiatorType.MANAGER_INITIATED_REVOCATION;
+            AccessGrantService grantService = accessGrantServiceProvider != null
+                    ? accessGrantServiceProvider.getIfAvailable()
+                    : null;
+
+            for (ProvisioningTask task : tasks) {
+                if (task.getStatus() == ProvisioningTaskStatus.PENDING
+                        || task.getStatus() == ProvisioningTaskStatus.FAILED_RETRYING
+                        || task.getStatus() == ProvisioningTaskStatus.DEAD) {
+                    task.setStatus(ProvisioningTaskStatus.CANCELLED);
+                    task.setLockedUntil(null);
+                    task.setErrorCode("APPROVAL_CANCELLED");
+                    task.setErrorMessage(reason != null ? reason : "Cancelled by approver before provisioning completed.");
+                    provisioningTaskRepository.save(task);
+                    cancelledTaskIds.add(task.getId());
+
+                    auditService.record(
+                            principal.email(),
+                            "PROVISIONING_TASK_CANCELLED",
+                            "PROVISIONING_TASK",
+                            String.valueOf(task.getId()),
+                            Map.of(
+                                    "approvalId", req.getId(),
+                                    "employeeId", employee.getId(),
+                                    "reason", reason != null ? reason : "approver_cancelled"
+                            )
+                    );
+                }
+
+                if (accessGrantRepository != null && grantService != null) {
+                    accessGrantRepository
+                            .findFirstByEmployeeIdAndTargetSystemAndEntitlementKeyAndStatusIn(
+                                    employee.getId(),
+                                    task.getTargetSystem(),
+                                    task.getEntitlementKey(),
+                                    List.of(AccessGrantStatus.PENDING_USER)
+                            )
+                            .ifPresent(pendingGrant -> grantService.initiateGrantRevocation(
+                                    pendingGrant.getId(),
+                                    initiatorType,
+                                    principal,
+                                    reason != null ? reason : "Pending invitation cancelled by approver"
+                            ));
+                }
+            }
+        }
 
         req.setStatus(ApprovalStatus.CANCELLED);
         req.setApproverUser(actor);
         req.setDecidedAt(now);
-        req.setDecisionReason(decision != null ? trimToNull(decision.reason()) : null);
+        req.setDecisionReason(reason);
         approvalRequestRepository.save(req);
 
-        Employee employee = req.getEmployee();
-        if (employee.getStatus() == EmployeeStatus.PENDING_APPROVAL) {
-            employee.setStatus(EmployeeStatus.DRAFT);
-            employeeRepository.save(employee);
-        }
+        recomputeEmployeeStatusAfterCancel(employee, previousStatus);
 
+        Map<String, Object> auditPayload = new LinkedHashMap<>();
+        auditPayload.put("approvalId", req.getId());
+        auditPayload.put("employeeId", employee.getId());
+        auditPayload.put("actorRole", principal.role().name());
+        auditPayload.put("previousStatus", previousStatus.name());
+        auditPayload.put("newStatus", ApprovalStatus.CANCELLED.name());
+        auditPayload.put("cancelledTaskIds", cancelledTaskIds);
+        if (reason != null) {
+            auditPayload.put("reason", reason);
+        }
         auditService.record(
                 principal.email(),
-                "APPROVAL_CANCELLED",
+                previousStatus == ApprovalStatus.APPROVED ? "APPROVAL_POST_APPROVAL_CANCELLED" : "APPROVAL_CANCELLED",
                 "APPROVAL_REQUEST",
                 String.valueOf(req.getId()),
-                Map.of("approvalId", req.getId(), "employeeId", employee.getId())
+                auditPayload
         );
 
         return toResponse(req);
+    }
+
+    private void recomputeEmployeeStatusAfterCancel(Employee employee, ApprovalStatus previousStatus) {
+        if (previousStatus == ApprovalStatus.PENDING) {
+            if (employee.getStatus() == EmployeeStatus.PENDING_APPROVAL) {
+                employee.setStatus(EmployeeStatus.DRAFT);
+                employeeRepository.save(employee);
+            }
+            return;
+        }
+        if (employee.getStatus() != EmployeeStatus.PROVISIONING || provisioningTaskRepository == null) {
+            return;
+        }
+        List<ProvisioningTask> remaining = provisioningTaskRepository.findAllByEmployeeIdAndStatusIn(
+                employee.getId(),
+                List.of(
+                        ProvisioningTaskStatus.PENDING,
+                        ProvisioningTaskStatus.RUNNING,
+                        ProvisioningTaskStatus.FAILED_RETRYING
+                )
+        );
+        if (!remaining.isEmpty()) {
+            return;
+        }
+        boolean hasActiveGrants = accessGrantRepository != null
+                && accessGrantRepository.findAllByEmployeeIdOrderByGrantedAtDesc(employee.getId())
+                .stream()
+                .anyMatch(g -> g.getStatus() == AccessGrantStatus.ACTIVE);
+        employee.setStatus(hasActiveGrants ? EmployeeStatus.PROVISIONED : EmployeeStatus.DRAFT);
+        employeeRepository.save(employee);
     }
 
     private void authorizeApprovalAccess(ApprovalRequest req, UserPrincipal principal) {
@@ -441,6 +598,13 @@ public class ApprovalService {
 
     private ApprovalResponse toResponse(ApprovalRequest req) {
         Employee emp = req.getEmployee();
+        List<ProvisioningTask> tasks = provisioningTaskRepository != null
+                ? provisioningTaskRepository.findAllByApprovalRequestId(req.getId())
+                : List.of();
+        String provisioningStatus = summarizeProvisioningStatus(tasks);
+        List<ApprovalResponse.LinkedGrantSummary> linkedGrants = resolveLinkedGrants(req, emp, tasks);
+        List<String> availableActions = computeAvailableActions(req.getStatus(), provisioningStatus, linkedGrants);
+
         return new ApprovalResponse(
                 req.getId(),
                 emp.getId(),
@@ -455,8 +619,128 @@ public class ApprovalService {
                 req.getDecisionReason(),
                 req.getExpiresAt(),
                 req.getDecidedAt(),
-                req.getCreatedAt()
+                req.getCreatedAt(),
+                req.getTargetGrantId(),
+                provisioningStatus,
+                linkedGrants,
+                availableActions
         );
+    }
+
+    private String summarizeProvisioningStatus(List<ProvisioningTask> tasks) {
+        if (tasks == null || tasks.isEmpty()) {
+            return "NONE";
+        }
+        if (tasks.stream().anyMatch(t -> t.getStatus() == ProvisioningTaskStatus.RUNNING)) {
+            return "RUNNING";
+        }
+        if (tasks.stream().anyMatch(t -> t.getStatus() == ProvisioningTaskStatus.PENDING)) {
+            return "PENDING";
+        }
+        if (tasks.stream().anyMatch(t -> t.getStatus() == ProvisioningTaskStatus.FAILED_RETRYING)) {
+            return "FAILED_RETRYING";
+        }
+        if (tasks.stream().anyMatch(t -> t.getStatus() == ProvisioningTaskStatus.DEAD)) {
+            return "DEAD";
+        }
+        if (tasks.stream().allMatch(t -> t.getStatus() == ProvisioningTaskStatus.DONE)) {
+            return "DONE";
+        }
+        if (tasks.stream().allMatch(t -> t.getStatus() == ProvisioningTaskStatus.CANCELLED)) {
+            return "CANCELLED";
+        }
+        return "PARTIAL";
+    }
+
+    private List<ApprovalResponse.LinkedGrantSummary> resolveLinkedGrants(
+            ApprovalRequest req,
+            Employee emp,
+            List<ProvisioningTask> tasks
+    ) {
+        if (accessGrantRepository == null) {
+            return List.of();
+        }
+        Map<Long, ApprovalResponse.LinkedGrantSummary> byGrantId = new LinkedHashMap<>();
+        if (req.getTargetGrantId() != null) {
+            accessGrantRepository.findById(req.getTargetGrantId()).ifPresent(g ->
+                    byGrantId.put(g.getId(), toLinkedGrantSummary(g))
+            );
+        }
+        List<AccessGrant> employeeGrants = accessGrantRepository.findAllByEmployeeIdOrderByGrantedAtDesc(emp.getId());
+        for (ProvisioningTask task : tasks) {
+            for (AccessGrant g : employeeGrants) {
+                if (g.getTargetSystem() == task.getTargetSystem()
+                        && g.getEntitlementKey().equalsIgnoreCase(task.getEntitlementKey())) {
+                    byGrantId.putIfAbsent(g.getId(), toLinkedGrantSummary(g));
+                }
+            }
+        }
+        return List.copyOf(byGrantId.values());
+    }
+
+    private ApprovalResponse.LinkedGrantSummary toLinkedGrantSummary(AccessGrant g) {
+        return new ApprovalResponse.LinkedGrantSummary(
+                g.getId(),
+                g.getTargetSystem(),
+                g.getEntitlementKey(),
+                g.getStatus(),
+                g.getRevocationStatus(),
+                g.getRevocationTaskId(),
+                g.getRevocationReason()
+        );
+    }
+
+    private List<String> computeAvailableActions(
+            ApprovalStatus approvalStatus,
+            String provisioningStatus,
+            List<ApprovalResponse.LinkedGrantSummary> linkedGrants
+    ) {
+        Set<String> actions = new LinkedHashSet<>();
+        if (approvalStatus == ApprovalStatus.PENDING) {
+            actions.add("APPROVE");
+            actions.add("REJECT");
+            return List.copyOf(actions);
+        }
+        if (approvalStatus != ApprovalStatus.APPROVED) {
+            return List.of();
+        }
+
+        boolean hasActiveGrant = linkedGrants.stream().anyMatch(g ->
+                g.status() == AccessGrantStatus.ACTIVE
+                        && g.revocationStatus() != RevocationOperationStatus.REQUESTED
+                        && g.revocationStatus() != RevocationOperationStatus.QUEUED
+                        && g.revocationStatus() != RevocationOperationStatus.EXECUTING
+        );
+        boolean hasPendingUserGrant = linkedGrants.stream().anyMatch(g ->
+                g.status() == AccessGrantStatus.PENDING_USER
+                        && g.revocationStatus() != RevocationOperationStatus.REQUESTED
+                        && g.revocationStatus() != RevocationOperationStatus.QUEUED
+                        && g.revocationStatus() != RevocationOperationStatus.EXECUTING
+        );
+        boolean hasFailedRevocation = linkedGrants.stream().anyMatch(g ->
+                g.status() != AccessGrantStatus.REVOKED
+                        && g.revocationStatus() == RevocationOperationStatus.FAILED
+        );
+
+        if ("RUNNING".equals(provisioningStatus)) {
+            actions.add("PROVISIONING_RUNNING");
+        } else if (!hasActiveGrant && ("NONE".equals(provisioningStatus)
+                || "PENDING".equals(provisioningStatus)
+                || "FAILED_RETRYING".equals(provisioningStatus)
+                || "DEAD".equals(provisioningStatus))) {
+            actions.add("CANCEL_APPROVAL");
+        }
+
+        if (hasPendingUserGrant) {
+            actions.add("CANCEL_INVITATION");
+        }
+        if (hasActiveGrant) {
+            actions.add("REVOKE_ACCESS");
+        }
+        if (hasFailedRevocation) {
+            actions.add("RETRY_REVOCATION");
+        }
+        return List.copyOf(actions);
     }
 
     private String serializePlan(PolicySimulationResponse plan) {
@@ -496,6 +780,143 @@ public class ApprovalService {
                 recoveryEmailService.sendLifecycleEmail(admin.getEmail(), subject, heading, bodyText);
             }
         }
+    }
+
+    @Transactional
+    public int expireOverduePendingRequests(Instant now) {
+        List<ApprovalRequest> overdue = approvalRequestRepository
+                .findAllByStatusAndExpiresAtBefore(ApprovalStatus.PENDING, now);
+        int expiredCount = 0;
+        for (ApprovalRequest candidate : overdue) {
+            ApprovalRequest req = approvalRequestRepository.findByIdForUpdate(candidate.getId()).orElse(null);
+            if (req == null || req.getStatus() != ApprovalStatus.PENDING) {
+                continue;
+            }
+            if (req.getExpiresAt() != null && req.getExpiresAt().isAfter(now)) {
+                continue;
+            }
+            req.setStatus(ApprovalStatus.EXPIRED);
+            req.setDecidedAt(now.truncatedTo(ChronoUnit.MICROS));
+            if (req.getDecisionReason() == null || req.getDecisionReason().isBlank()) {
+                req.setDecisionReason("Expired after 48-hour approval window");
+            }
+            approvalRequestRepository.save(req);
+            if (req.getTargetGrantId() == null && req.getEmployee().getStatus() == EmployeeStatus.PENDING_APPROVAL) {
+                recomputeEmployeeStatusAfterCancel(req.getEmployee(), ApprovalStatus.PENDING);
+            }
+            auditService.record(
+                    "system",
+                    "APPROVAL_EXPIRED",
+                    "APPROVAL_REQUEST",
+                    String.valueOf(req.getId()),
+                    Map.of(
+                            "approvalId", req.getId(),
+                            "employeeId", req.getEmployee().getId(),
+                            "expiredAt", now.truncatedTo(ChronoUnit.MICROS).toString()
+                    )
+            );
+            expiredCount++;
+        }
+        return expiredCount;
+    }
+
+    @Transactional
+    public ApprovalResponse createScheduledResourceAccessRequest(
+            Long employeeId,
+            PolicyApp targetSystem,
+            String entitlementKey,
+            String reason,
+            UserPrincipal actorPrincipal
+    ) {
+        Employee employee = employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+        if (employee.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED) {
+            throw new ConflictException("Suspended accounts cannot receive new access requests.");
+        }
+        if (employee.getStatus() == EmployeeStatus.REVOKED) {
+            throw new BadRequestException("Cannot request access for a REVOKED employee");
+        }
+
+        PolicyActionType actionType = switch (targetSystem) {
+            case GITHUB -> PolicyActionType.ADD_TO_TEAM;
+            case DISCORD -> PolicyActionType.ASSIGN_ROLE;
+            case EMAIL -> PolicyActionType.SEND_EMAIL;
+            case SLACK -> PolicyActionType.ADD_TO_TEAM;
+        };
+        Map<String, String> params = switch (targetSystem) {
+            case GITHUB -> Map.of("team", entitlementKey);
+            case DISCORD -> Map.of("role", entitlementKey);
+            case EMAIL -> Map.of("entitlement", entitlementKey);
+            case SLACK -> Map.of("channel", entitlementKey);
+        };
+        PolicySimulationResponse plan = new PolicySimulationResponse(
+                List.of(),
+                List.of(),
+                List.of(new PolicySimulationResponse.SimulatedAction(targetSystem, actionType, params, List.of())),
+                true,
+                null,
+                List.of()
+        );
+
+        long nextPlanVersion = (employee.getPlanVersion() != null ? employee.getPlanVersion() : 0L) + 1L;
+        employee.setPlanVersion(nextPlanVersion);
+        employeeRepository.save(employee);
+
+        User requester = actorPrincipal != null ? userRepository.findById(actorPrincipal.id()).orElse(null) : null;
+        ApprovalRequest req = new ApprovalRequest();
+        req.setEmployee(employee);
+        req.setRequestedByUser(requester);
+        req.setApproverUser(employee.getManager());
+        req.setLifecycleAction(PolicyTrigger.MOVER);
+        req.setStatus(ApprovalStatus.PENDING);
+        req.setPlanVersion(nextPlanVersion);
+        req.setPlanJson(serializePlan(plan));
+        req.setDecisionReason(reason);
+        req.setNonce(UUID.randomUUID().toString());
+        req.setTokenHash(sha256Hex(UUID.randomUUID().toString() + ":" + req.getNonce()));
+        req.setExpiresAt(Instant.now().plus(APPROVAL_TTL_HOURS, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS));
+
+        ApprovalRequest saved = approvalRequestRepository.save(req);
+
+        auditService.record(
+                actorPrincipal != null ? actorPrincipal.email() : "system",
+                "APPROVAL_REQUESTED",
+                "APPROVAL_REQUEST",
+                String.valueOf(saved.getId()),
+                Map.of(
+                        "employeeId", employee.getId(),
+                        "targetSystem", targetSystem.name(),
+                        "entitlementKey", entitlementKey,
+                        "planVersion", nextPlanVersion,
+                        "expiresAt", saved.getExpiresAt().toString()
+                )
+        );
+
+        String title = "Access request: " + employee.getName();
+        String msg = employee.getName() + " — " + targetSystem.name() + " (" + entitlementKey + "): " + reason;
+        String dedupeKey = "approval:pending:" + saved.getId();
+        if (notificationService != null) {
+            if (employee.getManager() != null) {
+                notificationService.notifyUser(
+                        employee.getManager().getId(),
+                        "APPROVAL_PENDING",
+                        title,
+                        msg,
+                        "APPROVAL",
+                        saved.getId(),
+                        dedupeKey
+                );
+            }
+            notificationService.notifyHrAdmins(
+                    "APPROVAL_PENDING",
+                    title,
+                    msg,
+                    "APPROVAL",
+                    saved.getId(),
+                    dedupeKey
+            );
+        }
+        return toResponse(saved);
     }
 
     private String trimToNull(String value) {
