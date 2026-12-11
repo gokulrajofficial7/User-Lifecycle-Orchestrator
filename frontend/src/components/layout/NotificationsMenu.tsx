@@ -7,6 +7,7 @@ import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  markNotificationsBatchRead,
   type NotificationDto,
 } from '@/api/features';
 import { useAuthStore, type UserRole } from '@/stores/authStore';
@@ -57,6 +58,7 @@ export function NotificationsMenu() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const containerRef = useRef<HTMLDivElement>(null);
+  const markedInSessionRef = useRef<Set<number>>(new Set());
   const [open, setOpen] = useState(false);
 
   const unreadQuery = useQuery({
@@ -86,6 +88,38 @@ export function NotificationsMenu() {
       await queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
+
+  const markBatchMutation = useMutation({
+    mutationFn: (ids: number[]) => markNotificationsBatchRead(ids),
+    onSuccess: async (res) => {
+      queryClient.setQueryData(['notifications', 'unread-count'], {
+        unreadCount: res.unreadCount,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (_err, ids) => {
+      for (const id of ids) {
+        markedInSessionRef.current.delete(id);
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (!open) {
+      markedInSessionRef.current.clear();
+      return;
+    }
+    const displayed = listQuery.data ?? [];
+    const unreadIds = displayed
+      .filter((item) => !item.read && !markedInSessionRef.current.has(item.id))
+      .map((item) => item.id);
+    if (unreadIds.length === 0) return;
+    for (const id of unreadIds) {
+      markedInSessionRef.current.add(id);
+    }
+    markBatchMutation.mutate(unreadIds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, listQuery.data]);
 
   useEffect(() => {
     if (!open) return;

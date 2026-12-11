@@ -134,7 +134,7 @@ function deriveAvailableActions(row: ApprovalDto): ApprovalAvailableAction[] {
 function summarizeActionLabel(row: ApprovalDto): string {
   const actions = deriveAvailableActions(row);
   if (actions.includes('APPROVE')) return 'Approve / Reject';
-  if (actions.includes('REVOKE_ACCESS')) return 'Revoke Access';
+  if (actions.includes('REVOKE_ACCESS')) return 'Remove Access';
   if (actions.includes('CANCEL_INVITATION')) return 'Cancel Invitation';
   if (actions.includes('CANCEL_APPROVAL')) return 'Cancel Approval';
   if (actions.includes('RETRY_REVOCATION')) return 'Retry Revocation';
@@ -146,7 +146,10 @@ function summarizeActionLabel(row: ApprovalDto): string {
   return 'No Actions';
 }
 
-function formatExpiryRemaining(expiresAt: string | null | undefined, status: ApprovalStatus): string | null {
+function formatExpiryRemaining(
+  expiresAt: string | null | undefined,
+  status: ApprovalStatus,
+): string | null {
   if (!expiresAt) return null;
   const targetMs = new Date(expiresAt).getTime();
   if (Number.isNaN(targetMs)) return null;
@@ -501,7 +504,7 @@ export function ApprovalsPage() {
                     disabled={revokeMutation.isPending}
                   >
                     <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    Revoke Access
+                    Remove Access
                   </Button>
                 )}
               {isApprovedSelected &&
@@ -565,7 +568,8 @@ export function ApprovalsPage() {
                 <dt className="text-secondary-text">Expires at</dt>
                 <dd className="mt-0.5 font-mono text-primary-text">
                   {selected.expiresAt ? formatDateTime(selected.expiresAt) : '—'}
-                  {selected.status === 'PENDING' && formatExpiryRemaining(selected.expiresAt, selected.status)
+                  {selected.status === 'PENDING' &&
+                  formatExpiryRemaining(selected.expiresAt, selected.status)
                     ? ` (${formatExpiryRemaining(selected.expiresAt, selected.status)})`
                     : ''}
                 </dd>
@@ -658,7 +662,7 @@ export function ApprovalsPage() {
                             disabled={revokeMutation.isPending}
                           >
                             <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-                            Revoke Access
+                            Remove Access
                           </Button>
                         )}
                         {isApprovedSelected && canCancelInvite && (

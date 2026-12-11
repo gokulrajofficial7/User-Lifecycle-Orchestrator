@@ -7,6 +7,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -49,5 +50,18 @@ public class NotificationController {
     @Operation(summary = "Mark all notifications belonging to the current user as read")
     public Map<String, Integer> markAllAsRead(@AuthenticationPrincipal UserPrincipal principal) {
         return Map.of("updated", notificationService.markAllAsRead(principal.id()));
+    }
+
+    @PatchMapping("/read-batch")
+    @Operation(summary = "Mark only the displayed notification IDs belonging to the current user as read")
+    public NotificationService.BatchReadResult markBatchAsRead(
+            @RequestBody(required = false) BatchReadRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        List<Long> ids = request != null ? request.ids() : List.of();
+        return notificationService.markBatchAsRead(principal.id(), ids);
+    }
+
+    public record BatchReadRequest(List<Long> ids) {
     }
 }

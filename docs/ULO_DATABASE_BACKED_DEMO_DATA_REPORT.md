@@ -73,3 +73,13 @@
     - `#3` (`10:45:16Z`): `Nithya M` (`employeeId=8`), `SLACK`, `approvalId=37`, `expiresAt=2026-12-13 10:45:16Z`
     - `#4` (`10:47:31Z`): `Kavita Reddy` (`employeeId=20`), `DISCORD`, `approvalId=38`, `expiresAt=2026-12-13 10:47:31Z`
   - **Backend Health & Audit Chain:** `/api/v1/health` = `{"status":"UP","ready":true,"profile":"mysql","database":"UP"}`; `/api/v1/audit/verify` = `valid: true` across `469` SHA-256 hash-chained entries.
+
+
+---
+
+## 11. UX & Access-Removal Enhancements (Dashboard-First Login, Read-Batch Notifications, Expired Access & Immediate Removal)
+- **Dashboard-First Login:** `LoginPage` and `LandingPage` route authenticated `HR_ADMIN` and `MANAGER` users directly to `/dashboard` (and `EMPLOYEE` to `/employee/dashboard`), without auto-redirecting to `/approvals`.
+- **Persistent Notification Read-State & Race-Condition Protection:** `NotificationController` adds `PATCH /api/v1/notifications/read-batch` (`NotificationService.markBatchAsRead`), marking only the displayed `recipientUserId`-owned IDs atomically. Newly arriving notifications outside the fetched list remain unread.
+- **Expired Access Request Visibility:** `AccessPage` includes an **Expired requests** tab (`listApprovals('EXPIRED')`) displaying employee, application, request date, expiry date, and `Expired (Not Granted)` status.
+- **Remove Access Terminology & Queued Explanation:** User-facing `"Revoke Access"` wording updated to `"Remove Access"` across `AccessPage`, `ApprovalsPage`, and `PeoplePage` (internal `REVOKE_ACCESS` / `revocationStatus` identifiers preserved). `AccessPage` maps `PENDING`/`QUEUED` to **Waiting for removal**, `RUNNING` to **Removing access**, `FAILED_RETRYING` to **Removal delayed** (with `nextRetryAt`), and `DEAD` to **Removal failed**.
+- **Immediate Processing & Auto-Refresh:** `AccessGrantService.initiateGrantRevocation` triggers `ProvisioningService.runDueTasks` asynchronously in `TransactionSynchronization.afterCommit()` when `ulo.provisioning.immediate-dispatch-enabled=true` (`mysql` profile), with `ProvisioningWorkerJob` polling every **10 seconds** (`ulo.provisioning.worker-poll-ms=10000`) as durable fallback. `AccessPage` polls every 3s only while removals/tasks are in-flight and stops automatically at terminal states.

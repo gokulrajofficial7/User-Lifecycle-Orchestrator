@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { getDefaultHomeRoute, useAuthStore } from '@/stores/authStore';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -134,6 +135,11 @@ const SAMPLE_AUDIT_TRACE = [
  * Public landing page at "/" using fluid rem scaling and .container-public (~84% viewport width).
  */
 export function LandingPage() {
+  const status = useAuthStore((s) => s.status);
+  const user = useAuthStore((s) => s.user);
+  if (status === 'authenticated') {
+    return <Navigate to={getDefaultHomeRoute(user?.role)} replace />;
+  }
   return (
     <div className="min-h-screen bg-canvas text-primary-text">
       <UtilityBar alignContainer />

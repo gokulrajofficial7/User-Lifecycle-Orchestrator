@@ -41,6 +41,35 @@ describe('AccessPage', () => {
     let retried = false;
 
     server.use(
+      http.get(`${API_BASE}/api/v1/approvals`, () =>
+        HttpResponse.json([
+          {
+            id: 99,
+            employeeId: 5,
+            employeeName: 'Priya Raghavan',
+            employeeEmail: 'priya@company.dev',
+            lifecycleAction: 'MOVER',
+            status: 'EXPIRED',
+            planVersion: 1,
+            plan: {
+              matchedPolicies: [],
+              missingFields: [],
+              actions: [
+                { app: 'GITHUB', type: 'ADD_TO_TEAM', params: { team: 'eng-core' }, reasons: [] },
+              ],
+              requiresApproval: true,
+              approverRole: 'MANAGER',
+              notes: [],
+            },
+            requestedByName: 'Kavya Menon',
+            approverName: null,
+            decisionReason: 'Project repository contributor access',
+            expiresAt: '2026-12-01T10:00:00Z',
+            decidedAt: '2026-12-01T10:01:00Z',
+            createdAt: '2026-11-29T10:00:00Z',
+          },
+        ]),
+      ),
       http.get(`${API_BASE}/api/v1/grants`, () =>
         HttpResponse.json([
           {
@@ -90,6 +119,15 @@ describe('AccessPage', () => {
     renderAccess();
 
     expect(await screen.findByText('eng-core')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Expired requests/i }));
+    expect(await screen.findByText('Expired (Not Granted)')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Access grants/i }));
+    await user.click(await screen.findByRole('button', { name: /Remove access/i }));
+    expect(await screen.findByText('Remove Access?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
     await user.click(screen.getByRole('tab', { name: /Provisioning queue/i }));
 
     expect(await screen.findByText('dev-role')).toBeInTheDocument();

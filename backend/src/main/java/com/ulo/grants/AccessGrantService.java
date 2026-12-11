@@ -28,6 +28,7 @@ import com.ulo.policies.PolicySimulationResponse;
 import com.ulo.policies.PolicyTrigger;
 import com.ulo.provisioning.ConnectorOutcome;
 import com.ulo.provisioning.GrantReconciliationHook;
+import com.ulo.provisioning.ProvisioningService;
 import com.ulo.provisioning.ProvisioningTask;
 import com.ulo.provisioning.ProvisioningTaskRepository;
 import com.ulo.provisioning.ProvisioningTaskStatus;
@@ -35,9 +36,13 @@ import com.ulo.users.AccountSecurityStatus;
 import com.ulo.users.Role;
 import com.ulo.users.User;
 import com.ulo.users.UserRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -45,6 +50,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 public class AccessGrantService implements GrantReconciliationHook, GrantRemovalApprovalHandler {
@@ -53,6 +59,10 @@ public class AccessGrantService implements GrantReconciliationHook, GrantRemoval
     private final AuditService auditService;
     @Autowired(required = false)
     private AccessControlService accessControlService;
+    @Autowired(required = false)
+    private ObjectProvider<ProvisioningService> provisioningServiceProvider;
+    @Value("${ulo.provisioning.immediate-dispatch-enabled:false}")
+    private boolean immediateDispatchEnabled;
     @Autowired(required = false)
     private ProvisioningTaskRepository provisioningTaskRepository;
     @Autowired(required = false)
@@ -792,7 +802,37 @@ public class AccessGrantService implements GrantReconciliationHook, GrantRemoval
         auditService.record(principal.email(), auditAction, "ACCESS_GRANT", String.valueOf(saved.getId()), auditPayload);
 
         sendRevocationNotifications(saved, employee, initiatorType, principal, idempotencyKey);
+        scheduleImmediateDispatchAfterCommit();
         return AccessGrantResponse.from(saved);
+    }
+
+    private void scheduleImmediateDispatchAfterCommit() {
+        if (!immediateDispatchEnabled) {
+            return;
+        }
+        ProvisioningService ps = provisioningServiceProvider != null
+                ? provisioningServiceProvider.getIfAvailable()
+                : null;
+        if (ps == null) {
+            return;
+        }
+        Runnable dispatch = () -> CompletableFuture.runAsync(() -> {
+            try {
+                ps.runDueTasks(10, "immediate-dispatch");
+            } catch (Exception ignored) {
+                // Durable outbox task remains queued for the background worker
+            }
+        });
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    dispatch.run();
+                }
+            });
+        } else {
+            dispatch.run();
+        }
     }
 
     private void enforceRevocationAuthorization(

@@ -83,3 +83,12 @@ export function markAllNotificationsRead(): Promise<{ updated: number }> {
     method: 'PATCH',
   });
 }
+
+export function markNotificationsBatchRead(
+  ids: number[],
+): Promise<{ updated: number; unreadCount: number }> {
+  return apiFetch<{ updated: number; unreadCount: number }>('/api/v1/notifications/read-batch', {
+    method: 'PATCH',
+    body: JSON.stringify({ ids }),
+  });
+}

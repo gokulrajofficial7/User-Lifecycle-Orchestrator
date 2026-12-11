@@ -110,6 +110,10 @@ app:
 ulo:
   connectors:
     simulated-mode: ${ULO_CONNECTORS_SIMULATED_MODE:false}
+  provisioning:
+    worker-enabled: ${ULO_PROVISIONING_WORKER_ENABLED:false}
+    worker-poll-ms: ${ULO_PROVISIONING_WORKER_POLL_MS:10000}
+    immediate-dispatch-enabled: ${ULO_PROVISIONING_IMMEDIATE_DISPATCH_ENABLED:false}
   request-generator:
     enabled: ${ULO_REQUEST_GENERATOR_ENABLED:false}
     interval: ${ULO_REQUEST_GENERATOR_INTERVAL:PT1H}

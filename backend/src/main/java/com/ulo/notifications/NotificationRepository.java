@@ -22,4 +22,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("UPDATE Notification n SET n.read = true, n.readAt = :readAt WHERE n.recipientUserId = :userId AND n.read = false")
     int markAllReadByRecipientUserId(@Param("userId") Long userId, @Param("readAt") Instant readAt);
+
+    @Modifying
+    @Query("UPDATE Notification n SET n.read = true, n.readAt = :readAt WHERE n.recipientUserId = :userId AND n.id IN :ids AND n.read = false")
+    int markReadByRecipientUserIdAndIds(
+            @Param("userId") Long userId,
+            @Param("ids") List<Long> ids,
+            @Param("readAt") Instant readAt
+    );
 }

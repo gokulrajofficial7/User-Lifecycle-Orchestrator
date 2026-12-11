@@ -175,9 +175,7 @@ describe('ApprovalsPage', () => {
     };
 
     server.use(
-      http.get(`${API_BASE}/api/v1/approvals`, () =>
-        HttpResponse.json([approvedWithActiveGrant]),
-      ),
+      http.get(`${API_BASE}/api/v1/approvals`, () => HttpResponse.json([approvedWithActiveGrant])),
       http.get(`${API_BASE}/api/v1/approvals/11`, () =>
         HttpResponse.json({
           ...approvedWithActiveGrant,
@@ -218,7 +216,7 @@ describe('ApprovalsPage', () => {
     renderApprovals();
     await user.click(await screen.findByText('Karthik Venkatesh'));
 
-    const revokeButtons = await screen.findAllByRole('button', { name: 'Revoke Access' });
+    const revokeButtons = await screen.findAllByRole('button', { name: 'Remove Access' });
     expect(revokeButtons.length).toBeGreaterThan(0);
     await user.click(revokeButtons[0]!);
 
@@ -293,9 +291,7 @@ describe('ApprovalsPage', () => {
 
     renderApprovals();
     await user.click(await screen.findByText('Running Emp'));
-    expect(
-      await screen.findByText(/Provisioning is currently running/i),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Provisioning is currently running/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel Approval' })).not.toBeInTheDocument();
 
     await user.click(screen.getByText('Pending User Emp'));

@@ -33,5 +33,8 @@ spring:
       enabled: false
 
 ulo:
+  provisioning:
+    worker-enabled: ${ULO_PROVISIONING_WORKER_ENABLED:true}
+    immediate-dispatch-enabled: ${ULO_PROVISIONING_IMMEDIATE_DISPATCH_ENABLED:true}
   request-generator:
     enabled: ${ULO_REQUEST_GENERATOR_ENABLED:true}

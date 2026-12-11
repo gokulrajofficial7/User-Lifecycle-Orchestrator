@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Ban, Play, Plus, RefreshCw, RotateCcw, ShieldOff } from 'lucide-react';
 import { ApiError } from '@/api/client';
+import { listApprovals, type ApprovalDto } from '@/api/approvals';
 import { listEmployees } from '@/api/employees';
 import {
   getAccessCatalog,
@@ -39,24 +40,45 @@ function mapGrantPill(status: AccessGrantStatus): { pill: PillStatus; label: str
     case 'PENDING_USER':
       return { pill: 'pending_approval', label: 'Pending User' };
     case 'REVOKED':
-      return { pill: 'revoked', label: 'Revoked' };
+      return { pill: 'revoked', label: 'Removed' };
+  }
+}
+
+function mapRevocationLabel(status?: string | null): { label: string; detail?: string } {
+  switch (status) {
+    case 'REQUESTED':
+      return { label: 'Waiting for approval' };
+    case 'QUEUED':
+      return {
+        label: 'Waiting for removal',
+        detail:
+          'Immediate processing attempted; background worker checks every 10s. Access remains until verified.',
+      };
+    case 'EXECUTING':
+      return { label: 'Removing access' };
+    case 'COMPLETED':
+      return { label: 'Access removed' };
+    case 'FAILED':
+      return { label: 'Removal failed' };
+    default:
+      return { label: 'NONE' };
   }
 }
 
 function mapTaskPill(status: ProvisioningTaskStatus): { pill: PillStatus; label: string } {
   switch (status) {
     case 'PENDING':
-      return { pill: 'pending_approval', label: 'Pending' };
+      return { pill: 'pending_approval', label: 'Waiting for removal' };
     case 'RUNNING':
-      return { pill: 'syncing', label: 'Running' };
+      return { pill: 'syncing', label: 'Removing access' };
     case 'DONE':
       return { pill: 'provisioned', label: 'Done' };
     case 'FAILED_RETRYING':
-      return { pill: 'auto_revoking', label: 'Retrying' };
+      return { pill: 'auto_revoking', label: 'Removal delayed' };
     case 'DEAD':
-      return { pill: 'failed', label: 'Dead' };
+      return { pill: 'failed', label: 'Removal failed' };
     case 'CANCELLED':
-      return { pill: 'revoked', label: 'Cancelled' };
+      return { pill: 'revoked', label: 'Removal cancelled' };
   }
 }
 
@@ -69,7 +91,7 @@ export function AccessPage() {
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
 
-  const [tab, setTab] = useState<'grants' | 'tasks'>('grants');
+  const [tab, setTab] = useState<'grants' | 'tasks' | 'expired'>('grants');
   const [grantDrawerOpen, setGrantDrawerOpen] = useState(false);
   const [grantEmployeeId, setGrantEmployeeId] = useState<string>('');
   const [grantSystem, setGrantSystem] = useState<PolicyApp>('GITHUB');
@@ -81,6 +103,18 @@ export function AccessPage() {
   const grantsQuery = useQuery({
     queryKey: ['grants'],
     queryFn: () => listAccessGrants(),
+    refetchInterval: (query) => {
+      const rows = query.state.data ?? [];
+      const hasInFlight = rows.some((g) =>
+        ['REQUESTED', 'QUEUED', 'EXECUTING'].includes(g.revocationStatus ?? ''),
+      );
+      return hasInFlight ? 3000 : false;
+    },
+  });
+
+  const expiredQuery = useQuery({
+    queryKey: ['approvals', 'EXPIRED'],
+    queryFn: () => listApprovals('EXPIRED'),
   });
 
   const employeesQuery = useQuery({
@@ -129,10 +163,14 @@ export function AccessPage() {
     mutationFn: ({ grantId, reason }: { grantId: number; reason: string }) =>
       revokeAccessGrant(grantId, reason),
     onSuccess: async (updated) => {
+      const statusText = mapRevocationLabel(updated.revocationStatus ?? 'QUEUED').label;
       pushToast({
         variant: 'success',
-        title: 'Revocation initiated',
-        description: `${updated.targetSystem} (${updated.entitlementKey}) status: ${updated.revocationStatus ?? 'QUEUED'}`,
+        title: 'Access removal request submitted',
+        description:
+          updated.revocationStatus === 'COMPLETED'
+            ? `${updated.targetSystem} (${updated.entitlementKey}) — Access removed successfully.`
+            : `${updated.targetSystem} (${updated.entitlementKey}) — ${statusText}. Access is not marked removed until verified.`,
       });
       setRevokeTarget(null);
       setRevokeReason('');
@@ -142,8 +180,8 @@ export function AccessPage() {
     onError: (err) => {
       pushToast({
         variant: 'error',
-        title: 'Revocation failed',
-        description: err instanceof ApiError ? err.message : 'Unable to revoke access.',
+        title: 'Access removal failed',
+        description: err instanceof ApiError ? err.message : 'Unable to submit access removal.',
       });
     },
   });
@@ -151,6 +189,13 @@ export function AccessPage() {
   const tasksQuery = useQuery({
     queryKey: ['provisioning', 'tasks'],
     queryFn: () => listProvisioningTasks(),
+    refetchInterval: (query) => {
+      const rows = query.state.data ?? [];
+      const hasInFlight = rows.some((t) =>
+        ['PENDING', 'RUNNING', 'FAILED_RETRYING'].includes(t.status),
+      );
+      return hasInFlight ? 3000 : false;
+    },
   });
 
   const retryMutation = useMutation({
@@ -249,12 +294,20 @@ export function AccessPage() {
     },
     {
       key: 'revocationStatus',
-      header: 'Revocation',
-      render: (g) => (
-        <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[0.75rem] text-primary-text">
-          {g.revocationStatus ?? 'NONE'}
-        </span>
-      ),
+      header: 'Removal Status',
+      render: (g) => {
+        const mapped = mapRevocationLabel(g.revocationStatus);
+        return (
+          <div className="space-y-0.5">
+            <span className="inline-block rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[0.75rem] text-primary-text">
+              {mapped.label}
+            </span>
+            {mapped.detail && (
+              <p className="max-w-[240px] text-[0.6875rem] text-secondary-text">{mapped.detail}</p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'actions',
@@ -271,18 +324,18 @@ export function AccessPage() {
           <Button
             variant="secondary"
             size="sm"
-            aria-label={`Revoke access ${g.targetSystem} ${g.entitlementKey}`}
+            aria-label={`Remove access ${g.targetSystem} ${g.entitlementKey}`}
             onClick={() => {
               setRevokeTarget(g);
               setRevokeReason('');
             }}
           >
             <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-            Revoke Access
+            Remove Access
           </Button>
         ) : (
           <span className="text-[0.75rem] text-secondary-text">
-            {g.status === 'REVOKED' ? 'Revoked' : revStatus}
+            {g.status === 'REVOKED' ? 'Removed' : mapRevocationLabel(revStatus).label}
           </span>
         );
       },
@@ -328,11 +381,18 @@ export function AccessPage() {
     },
     {
       key: 'error',
-      header: 'Last error',
+      header: 'Details / Next Retry',
       render: (t) => (
-        <span className="block max-w-[220px] truncate text-[0.8125rem] text-secondary-text">
-          {t.errorMessage ?? '—'}
-        </span>
+        <div className="max-w-[240px] text-[0.8125rem] text-secondary-text">
+          <p className="truncate">
+            {t.errorMessage ?? (t.status === 'PENDING' ? 'Worker checks every 10s' : '—')}
+          </p>
+          {t.status === 'FAILED_RETRYING' && t.nextRetryAt && (
+            <p className="font-mono text-[0.6875rem] text-primary-text">
+              Next retry: {t.nextRetryAt.slice(0, 19).replace('T', ' ')} UTC
+            </p>
+          )}
+        </div>
       ),
     },
     {
@@ -370,8 +430,69 @@ export function AccessPage() {
     },
   ];
 
-  const activeError = tab === 'grants' ? grantsQuery.error : tasksQuery.error;
-  const hasError = tab === 'grants' ? grantsQuery.isError : tasksQuery.isError;
+  const expiredColumns: DataTableColumn<ApprovalDto>[] = [
+    {
+      key: 'employee',
+      header: 'Employee',
+      render: (r) => (
+        <div>
+          <p className="font-medium text-primary-text">{r.employeeName}</p>
+          <p className="text-[0.8125rem] text-secondary-text">{r.employeeEmail}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'resource',
+      header: 'Requested Application',
+      render: (r) => {
+        const actions = r.plan?.actions ?? [];
+        const label =
+          actions.length > 0 ? actions.map((a) => `${a.app}`).join(', ') : r.lifecycleAction;
+        return (
+          <div>
+            <span className="rounded-sm border border-border-light bg-canvas px-2 py-0.5 font-mono text-[0.8125rem]">
+              {label}
+            </span>
+            {r.decisionReason && (
+              <p className="mt-0.5 text-[0.75rem] text-secondary-text">{r.decisionReason}</p>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'requestedAt',
+      header: 'Requested',
+      render: (r) => (
+        <span className="font-mono text-[0.8125rem] tabular-nums text-secondary-text">
+          {r.createdAt.slice(0, 19).replace('T', ' ')}
+        </span>
+      ),
+    },
+    {
+      key: 'expiresAt',
+      header: 'Expired At',
+      render: (r) => (
+        <span className="font-mono text-[0.8125rem] tabular-nums text-secondary-text">
+          {r.expiresAt ? r.expiresAt.slice(0, 19).replace('T', ' ') : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: () => <Pill status="revoked" label="Expired (Not Granted)" />,
+    },
+  ];
+
+  const activeError =
+    tab === 'grants' ? grantsQuery.error : tab === 'tasks' ? tasksQuery.error : expiredQuery.error;
+  const hasError =
+    tab === 'grants'
+      ? grantsQuery.isError
+      : tab === 'tasks'
+        ? tasksQuery.isError
+        : expiredQuery.isError;
 
   return (
     <div className="space-y-5">
@@ -412,7 +533,7 @@ export function AccessPage() {
           </p>
         </div>
         <div className="rounded-md border border-border-light bg-surface px-4 py-3">
-          <p className="text-[0.75rem] font-medium text-secondary-text">Pending Revocations</p>
+          <p className="text-[0.75rem] font-medium text-secondary-text">Pending Removals</p>
           <p className="mt-1 text-xl font-bold text-primary-text">
             {
               (grantsQuery.data ?? []).filter((g) =>
@@ -422,7 +543,7 @@ export function AccessPage() {
           </p>
         </div>
         <div className="rounded-md border border-border-light bg-surface px-4 py-3">
-          <p className="text-[0.75rem] font-medium text-secondary-text">Revoked Grants</p>
+          <p className="text-[0.75rem] font-medium text-secondary-text">Removed Grants</p>
           <p className="mt-1 text-xl font-bold text-primary-text">
             {(grantsQuery.data ?? []).filter((g) => g.status === 'REVOKED').length}
           </p>
@@ -472,6 +593,20 @@ export function AccessPage() {
         >
           Provisioning queue ({tasksQuery.data?.length ?? 0})
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'expired'}
+          onClick={() => setTab('expired')}
+          className={cn(
+            'border-b-2 pb-2.5 text-[0.8125rem] font-medium transition-colors',
+            tab === 'expired'
+              ? 'border-status-syncing-text text-primary-text'
+              : 'border-transparent text-secondary-text hover:text-primary-text',
+          )}
+        >
+          Expired requests ({expiredQuery.data?.length ?? 0})
+        </button>
       </div>
 
       {hasError && (
@@ -486,7 +621,13 @@ export function AccessPage() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => void (tab === 'grants' ? grantsQuery.refetch() : tasksQuery.refetch())}
+            onClick={() =>
+              void (tab === 'grants'
+                ? grantsQuery.refetch()
+                : tab === 'tasks'
+                  ? tasksQuery.refetch()
+                  : expiredQuery.refetch())
+            }
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
@@ -503,7 +644,7 @@ export function AccessPage() {
           emptyTitle="No access grants recorded"
           emptyDescription="Grants appear here once provisioning tasks succeed and are verified."
         />
-      ) : (
+      ) : tab === 'tasks' ? (
         <DataTable<ProvisioningTaskDto>
           data={tasksQuery.data ?? []}
           columns={taskColumns}
@@ -511,6 +652,15 @@ export function AccessPage() {
           isLoading={tasksQuery.isLoading}
           emptyTitle="No provisioning tasks"
           emptyDescription="Tasks are queued after lifecycle plans are approved."
+        />
+      ) : (
+        <DataTable<ApprovalDto>
+          data={expiredQuery.data ?? []}
+          columns={expiredColumns}
+          rowKey={(r) => r.id}
+          isLoading={expiredQuery.isLoading}
+          emptyTitle="No expired access requests"
+          emptyDescription="Requests not approved within 48 hours appear here for audit visibility and are never active grants."
         />
       )}
 
@@ -522,7 +672,10 @@ export function AccessPage() {
       >
         <div className="space-y-4">
           <div>
-            <label htmlFor="direct-grant-emp" className="block text-sm font-semibold text-primary-text">
+            <label
+              htmlFor="direct-grant-emp"
+              className="block text-sm font-semibold text-primary-text"
+            >
               Employee
             </label>
             <select
@@ -564,7 +717,10 @@ export function AccessPage() {
           )}
 
           <div>
-            <label htmlFor="direct-grant-sys" className="block text-sm font-semibold text-primary-text">
+            <label
+              htmlFor="direct-grant-sys"
+              className="block text-sm font-semibold text-primary-text"
+            >
               Target System
             </label>
             <select
@@ -581,7 +737,10 @@ export function AccessPage() {
           </div>
 
           <div>
-            <label htmlFor="direct-grant-entitlement" className="block text-sm font-semibold text-primary-text">
+            <label
+              htmlFor="direct-grant-entitlement"
+              className="block text-sm font-semibold text-primary-text"
+            >
               Entitlement / Team / Role
             </label>
             <input
@@ -595,7 +754,10 @@ export function AccessPage() {
           </div>
 
           <div>
-            <label htmlFor="direct-grant-reason" className="block text-sm font-semibold text-primary-text">
+            <label
+              htmlFor="direct-grant-reason"
+              className="block text-sm font-semibold text-primary-text"
+            >
               Business Justification
             </label>
             <textarea
@@ -631,7 +793,7 @@ export function AccessPage() {
           setRevokeTarget(null);
           setRevokeReason('');
         }}
-        title="Revoke employee access?"
+        title="Remove Access?"
         subtitle={
           revokeTarget
             ? `${revokeTarget.employeeName} · ${revokeTarget.targetSystem} (${revokeTarget.entitlementKey})`
@@ -640,11 +802,16 @@ export function AccessPage() {
       >
         <div className="space-y-4">
           <p className="text-sm text-secondary-text">
-            This operation will be recorded in the audit log and processed through the transactional outbox.
+            {revokeTarget
+              ? `This will request removal of ${revokeTarget.employeeName}'s access to ${revokeTarget.targetSystem}. The access will only be marked as removed after the operation is completed and verified.`
+              : ''}
           </p>
           <div>
-            <label htmlFor="revoke-reason-input" className="block text-sm font-semibold text-primary-text">
-              Revocation Reason
+            <label
+              htmlFor="revoke-reason-input"
+              className="block text-sm font-semibold text-primary-text"
+            >
+              Removal Reason
             </label>
             <textarea
               id="revoke-reason-input"
@@ -676,7 +843,7 @@ export function AccessPage() {
                 revokeMutation.mutate({ grantId: revokeTarget.id, reason: revokeReason.trim() });
               }}
             >
-              Confirm Revocation
+              Remove Access
             </Button>
           </div>
         </div>

@@ -39,7 +39,9 @@ describe('LoginPage and Real Auth Flow', () => {
 
   it('renders split-screen hero, monochrome connector marks, and login form', () => {
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -59,7 +61,9 @@ describe('LoginPage and Real Auth Flow', () => {
   it('validates email and password with Zod before calling API', async () => {
     const user = userEvent.setup();
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -97,7 +101,9 @@ describe('LoginPage and Real Auth Flow', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -129,7 +135,9 @@ describe('LoginPage and Real Auth Flow', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -158,7 +166,9 @@ describe('LoginPage and Real Auth Flow', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -189,7 +199,9 @@ describe('LoginPage and Real Auth Flow', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -207,7 +219,9 @@ describe('LoginPage and Real Auth Flow', () => {
     server.use(http.post(`${API_BASE}/api/v1/auth/login`, () => HttpResponse.error()));
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -288,7 +302,9 @@ describe('LoginPage and Real Auth Flow', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -325,7 +341,9 @@ describe('LoginPage and Real Auth Flow', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );
@@ -367,7 +385,9 @@ describe('LoginPage and Real Auth Flow', () => {
     );
 
     render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/login', state: { from: { pathname: '/approvals' } } }]}
+      >
         <App />
       </MemoryRouter>,
     );

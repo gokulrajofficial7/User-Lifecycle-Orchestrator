@@ -60,6 +60,28 @@ public class NotificationService {
     }
 
     @Transactional
+    public BatchReadResult markBatchAsRead(Long userId, List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return new BatchReadResult(0, unreadCount(userId));
+        }
+        List<Long> sanitized = ids.stream()
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .toList();
+        int updated = sanitized.isEmpty()
+                ? 0
+                : notificationRepository.markReadByRecipientUserIdAndIds(
+                        userId,
+                        sanitized,
+                        Instant.now().truncatedTo(ChronoUnit.MICROS)
+                );
+        return new BatchReadResult(updated, unreadCount(userId));
+    }
+
+    public record BatchReadResult(int updated, long unreadCount) {
+    }
+
+    @Transactional
     public void notifyUser(
             Long recipientUserId,
             String notificationType,

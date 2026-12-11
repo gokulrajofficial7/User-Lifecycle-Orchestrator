@@ -180,4 +180,59 @@ describe('Topbar Features & UtilityBar', () => {
     expect(window.sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBeNull();
     expect(useAuthStore.getState().status).toBe('unauthenticated');
   });
+
+  it('marks only displayed notification IDs as read via read-batch when opening NotificationsMenu', async () => {
+    const user = userEvent.setup();
+    let markedIds: number[] = [];
+    let currentUnread = 3;
+
+    server.use(
+      http.get(`${API_BASE}/api/v1/notifications/unread-count`, () =>
+        HttpResponse.json({ unreadCount: currentUnread }),
+      ),
+      http.get(`${API_BASE}/api/v1/notifications`, () =>
+        HttpResponse.json([
+          {
+            id: 101,
+            notificationType: 'APPROVAL_PENDING',
+            title: 'Access request A',
+            message: 'GitHub access',
+            entityType: 'APPROVAL',
+            entityId: 10,
+            read: false,
+            readAt: null,
+            createdAt: '2026-12-11T10:00:00Z',
+          },
+          {
+            id: 102,
+            notificationType: 'APPROVAL_PENDING',
+            title: 'Access request B',
+            message: 'Discord access',
+            entityType: 'APPROVAL',
+            entityId: 11,
+            read: false,
+            readAt: null,
+            createdAt: '2026-12-11T10:05:00Z',
+          },
+        ]),
+      ),
+      http.patch(`${API_BASE}/api/v1/notifications/read-batch`, async ({ request }) => {
+        const body = (await request.json()) as { ids: number[] };
+        markedIds = body.ids;
+        currentUnread = 1; // Simulate newly-arrived notification C remaining unread
+        return HttpResponse.json({ updated: 2, unreadCount: 1 });
+      }),
+    );
+
+    renderTopbar();
+    const bell = await screen.findByRole('button', { name: /Notifications \(3 unread\)/i });
+    await user.click(bell);
+
+    await waitFor(() => {
+      expect(markedIds).toEqual([101, 102]);
+      expect(
+        screen.getByRole('button', { name: /Notifications \(1 unread\)/i }),
+      ).toBeInTheDocument();
+    });
+  });
 });

@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Pencil, Plus, RefreshCw, ShieldAlert, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Pencil,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
+} from 'lucide-react';
 import { ApiError } from '@/api/client';
 import { triggerEmployeeLifecycle, listApprovals } from '@/api/approvals';
 import { listAuditLogs } from '@/api/audit';
@@ -51,7 +60,9 @@ export function PeoplePage() {
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeDto | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [revokeGrantTarget, setRevokeGrantTarget] = useState<AccessGrantDto | null>(null);
-  const [securityDialogMode, setSecurityDialogMode] = useState<'suspend' | 'reactivate' | null>(null);
+  const [securityDialogMode, setSecurityDialogMode] = useState<'suspend' | 'reactivate' | null>(
+    null,
+  );
   const [securityReason, setSecurityReason] = useState('');
   const [securityError, setSecurityError] = useState<string | null>(null);
 
@@ -87,7 +98,8 @@ export function PeoplePage() {
       ]);
     },
     onError: (err) => {
-      const msg = err instanceof ApiError ? err.message : 'Unable to update account security status.';
+      const msg =
+        err instanceof ApiError ? err.message : 'Unable to update account security status.';
       setSecurityError(msg);
       pushToast({
         variant: 'error',
@@ -114,8 +126,8 @@ export function PeoplePage() {
     onError: (err) => {
       pushToast({
         variant: 'error',
-        title: 'Revocation failed',
-        description: err instanceof ApiError ? err.message : 'Unable to revoke access.',
+        title: 'Access removal failed',
+        description: err instanceof ApiError ? err.message : 'Unable to remove access.',
       });
       setRevokeGrantTarget(null);
     },
@@ -679,20 +691,21 @@ export function PeoplePage() {
                 <p className="font-semibold text-primary-text">Account Security</p>
                 <Pill
                   status={
-                    selectedEmployee.accountSecurityStatus === 'SUSPENDED' ? 'failed' : 'provisioned'
+                    selectedEmployee.accountSecurityStatus === 'SUSPENDED'
+                      ? 'failed'
+                      : 'provisioned'
                   }
                   label={
-                    selectedEmployee.accountSecurityStatus === 'SUSPENDED'
-                      ? 'SUSPENDED'
-                      : 'ACTIVE'
+                    selectedEmployee.accountSecurityStatus === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE'
                   }
                 />
               </div>
 
               {selectedEmployee.accountSecurityStatus === 'SUSPENDED' ? (
-                <div className="mt-2.5 space-y-2 rounded border border-status-failed-dot/30 bg-status-failed-bg p-3 text-status-failed-text">
+                <div className="border-status-failed-dot/30 mt-2.5 space-y-2 rounded border bg-status-failed-bg p-3 text-status-failed-text">
                   <p className="font-medium">
-                    Emergency suspension is active. All sessions are invalidated and provisioning is blocked.
+                    Emergency suspension is active. All sessions are invalidated and provisioning is
+                    blocked.
                   </p>
                   <p>
                     <span className="font-medium">Suspended by:</span>{' '}

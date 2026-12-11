@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -29,10 +29,6 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-interface LocationState {
-  from?: { pathname?: string };
-}
-
 type ErrorKind = 'credentials' | 'rate_limit' | 'unreachable' | 'generic';
 
 interface LoginErrorState {
@@ -51,7 +47,6 @@ export function LoginPage() {
   const logoutNonce = useAuthStore((s) => s.logoutNonce);
   const setSession = useAuthStore((s) => s.setSession);
   const navigate = useNavigate();
-  const location = useLocation();
   const formRef = useRef<HTMLFormElement>(null);
   const [serverError, setServerError] = useState<LoginErrorState | null>(null);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
@@ -98,15 +93,7 @@ export function LoginPage() {
   }, [rateLimitSeconds]);
 
   if (status === 'authenticated') {
-    const rawFrom = (location.state as LocationState | null)?.from?.pathname;
-    const fallback = getDefaultHomeRoute(user?.role);
-    const destination =
-      rawFrom &&
-      ((user?.role === 'EMPLOYEE' && rawFrom.startsWith('/employee')) ||
-        (user?.role !== 'EMPLOYEE' && !rawFrom.startsWith('/employee')))
-        ? rawFrom
-        : fallback;
-    return <Navigate to={destination} replace />;
+    return <Navigate to={getDefaultHomeRoute(user?.role)} replace />;
   }
 
   const onSubmit = async (values: LoginFormValues) => {
@@ -121,15 +108,7 @@ export function LoginPage() {
       setSession(response.accessToken, response.user);
       reset({ email: '', password: '' });
       formRef.current?.reset();
-      const rawFrom = (location.state as LocationState | null)?.from?.pathname;
-      const fallback = getDefaultHomeRoute(response.user.role);
-      const destination =
-        rawFrom &&
-        ((response.user.role === 'EMPLOYEE' && rawFrom.startsWith('/employee')) ||
-          (response.user.role !== 'EMPLOYEE' && !rawFrom.startsWith('/employee')))
-          ? rawFrom
-          : fallback;
-      navigate(destination, { replace: true });
+      navigate(getDefaultHomeRoute(response.user.role), { replace: true });
     } catch (error) {
       setValue('password', '');
       if (error instanceof AuthApiError) {
@@ -440,9 +419,7 @@ export function LoginPage() {
                       className="h-[1rem] w-[1rem] shrink-0 text-accent-teal"
                       aria-hidden="true"
                     />
-                    <span>
-                      Role-isolated console for HR admins, managers, and employees.
-                    </span>
+                    <span>Role-isolated console for HR admins, managers, and employees.</span>
                   </p>
                   <p className="flex items-center gap-[0.5rem]">
                     <Lock

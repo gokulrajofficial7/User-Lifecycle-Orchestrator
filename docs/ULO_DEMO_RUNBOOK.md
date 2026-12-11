@@ -69,3 +69,9 @@ Open **http://localhost:5173/login** in your browser.
 - **Approving / Rejecting Requests:** Open `/approvals` as `HR_ADMIN` (org-wide) or `MANAGER` (direct reports only), inspect the requested resource and 48-hour expiry deadline, then click **Approve** or **Reject** (rejection preserves the record as `REJECTED` with reason).
 - **Suspending a Suspicious User:** As `HR_ADMIN` on `/people`, open the employee drawer -> **Account Security** -> **Suspend Account**, enter a mandatory reason, and confirm. Existing JWTs fail immediately (`401`), new logins fail (`403`), pending tasks are cancelled, and active grants are queued for verified revocation. **Reactivate Account** restores authentication only (not previously revoked grants).
 - **Testing Login Username Suggestions:** Open `http://localhost:5173/login` in Chrome; both fields start blank. Click **Work email** to view browser-saved username suggestions without pre-populating the password.
+
+
+## 8. UX & Access-Removal Behavior
+- **Login Landing:** `HR_ADMIN` and `MANAGER` always land on `/dashboard` after login; open `/approvals`, `/access`, or `/people` manually from the sidebar.
+- **Notifications:** Opening the header bell automatically marks only the currently displayed notifications as read (`PATCH /api/v1/notifications/read-batch`); newly arriving notifications remain unread until viewed.
+- **Expired Requests & Remove Access (`/access`):** Use **Expired requests** to inspect 48-hour expired requests (never active grants). Clicking **Remove Access** opens a confirmation drawer; on confirm, processing is attempted immediately after commit and polled every 10s by `ProvisioningWorkerJob` while the UI auto-refreshes every 3s until terminal completion.
