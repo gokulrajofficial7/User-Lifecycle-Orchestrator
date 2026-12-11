@@ -19,9 +19,11 @@ import java.util.List;
 public class ResidueController {
 
     private final ResidueService residueService;
+    private final ReconciliationService reconciliationService;
 
-    public ResidueController(ResidueService residueService) {
+    public ResidueController(ResidueService residueService, ReconciliationService reconciliationService) {
         this.residueService = residueService;
+        this.reconciliationService = reconciliationService;
     }
 
     @GetMapping
@@ -46,5 +48,19 @@ public class ResidueController {
             @AuthenticationPrincipal UserPrincipal principal
     ) {
         return residueService.resolveFinding(id, principal);
+    }
+
+    @PostMapping("/reconcile")
+    @PreAuthorize("hasRole('HR_ADMIN')")
+    @Operation(summary = "Run lease recovery, status finalization, and residue reconciliation (HR_ADMIN only)")
+    public ReconciliationRun triggerReconciliation(@AuthenticationPrincipal UserPrincipal principal) {
+        return reconciliationService.runReconciliation("MANUAL", principal.email());
+    }
+
+    @GetMapping("/reconcile")
+    @PreAuthorize("hasRole('HR_ADMIN')")
+    @Operation(summary = "List recent reconciliation runs (HR_ADMIN only)")
+    public List<ReconciliationRun> listReconciliationRuns() {
+        return reconciliationService.listRecentRuns();
     }
 }

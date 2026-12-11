@@ -46,6 +46,11 @@ public class ResidueService {
 
     @Transactional
     public List<ResidueFindingResponse> scanForResidue(UserPrincipal principal) {
+        return scanForResidueInternal(principal.email());
+    }
+
+    @Transactional
+    public List<ResidueFindingResponse> scanForResidueInternal(String actor) {
         LocalDate today = LocalDate.now();
         List<AccessGrant> activeGrants = accessGrantRepository.findAllByStatusOrderByGrantedAtDesc(AccessGrantStatus.ACTIVE);
         List<ResidueFinding> created = new ArrayList<>();
@@ -74,11 +79,17 @@ public class ResidueService {
             finding.setEntitlementKey(grant.getEntitlementKey());
             finding.setSeverity(emp.getStatus() == EmployeeStatus.REVOKED ? "CRITICAL" : "HIGH");
             finding.setStatus("OPEN");
+            finding.setVerificationStatus(
+                    (grant.getTargetSystem() == com.ulo.policies.PolicyApp.GITHUB
+                            || grant.getTargetSystem() == com.ulo.policies.PolicyApp.DISCORD)
+                            ? "RESIDUAL_ACCESS"
+                            : "UNSUPPORTED"
+            );
             created.add(residueFindingRepository.save(finding));
         }
 
         auditService.record(
-                principal.email(),
+                actor,
                 "RESIDUE_SCAN_COMPLETED",
                 "ResidueFinding",
                 "scan",

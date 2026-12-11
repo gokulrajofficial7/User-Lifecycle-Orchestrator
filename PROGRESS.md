@@ -206,3 +206,12 @@
   - Added **Expired requests** tab, **Remove Access** wording, plain-language queued/retry/failure explanations, and bounded 3s auto-refresh to `AccessPage.tsx` (plus `ApprovalsPage.tsx` / `PeoplePage.tsx` wording).
   - Added `ProvisioningWorkerJob` (`10s` outbox poll) and `afterCommit` immediate dispatch in `AccessGrantService.initiateGrantRevocation`.
   - Added `NotificationServiceTest`, `AccessGrantDuplicateRevocationTest`, and updated frontend tests (`96/96` backend, `76/76` frontend).
+
+## Automation-First IAM / IGA & Notification Read-on-Open Hardening
+- **Status**: Complete (H2 + Live Browser verified; live external GitHub/Discord/MySQL CLI integration documented)
+- **Summary**:
+  - **Notification Read-on-Open:** Updated `PATCH /api/v1/notifications/read-all` (`NotificationController`, `NotificationService`) to return `{ updated, unreadCount }` and `NotificationsMenu.tsx` to trigger on genuine `CLOSED -> OPEN` transitions, cancel in-flight polls, update from authoritative `unreadCount`, and offer inline retry on failure.
+  - **Migration `V24__automation_first_lifecycle.sql`:** Added `employees.revocation_due_at`, `employees.revocation_completed_at`, `residue_findings.verification_status`, `hr_events` (with `UNIQUE (event_id)`), and `reconciliation_runs`.
+  - **HR Event Ingestion & Exit-Date Automation:** Implemented `HrEvent`, `HrEventRepository`, `HrWebhookSignatureVerifier` (constant-time `HmacSHA256` + replay window), `HrEventOrchestrationService`, `HrWebhookController` (`POST/GET /api/v1/integrations/hr/events`), and `ExitDateLifecycleJob`.
+  - **Unified Lifecycle Orchestration & Status Ownership:** Introduced `EmployeeStatusService`, enforced approval-free `LEAVER` grant enumeration (including `PENDING_USER` invite invalidation), implemented `MOVER` desired-state diff (`JOINER ∪ MOVER` vs `access_grants`), and hardened `PolicyValidator` (condition requirements for `JOINER`/`MOVER`, `REMOVE_*`/`KICK` restricted to `LEAVER`).
+  - **Worker, Connector & Reconciliation Hardening:** Added expired `RUNNING` lease recovery (`recoverExpiredLeases`), verify-before-retry (`ConnectorExecutor.verify`), HTTP 404 revoke verification in `ConnectorRouter`, remote Discord role/kick verification in `DiscordConnector`, and scheduled `ReconciliationService` / `ReconciliationJob` (`POST/GET /api/v1/residue/reconcile`).

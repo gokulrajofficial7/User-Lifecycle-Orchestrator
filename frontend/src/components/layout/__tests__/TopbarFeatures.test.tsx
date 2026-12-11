@@ -107,9 +107,10 @@ describe('Topbar Features & UtilityBar', () => {
     expect(screen.getByText('People Route')).toBeInTheDocument();
   });
 
-  it('shows unread notification badge, lists notifications, and marks all as read', async () => {
+  it('automatically marks all unread notifications read on open, keeps dropdown open, and avoids redundant calls when reopened at zero', async () => {
     const user = userEvent.setup();
-    let unread = 2;
+    let unread = 16;
+    let readAllCalls = 0;
     let items = [
       {
         id: 101,
@@ -130,22 +131,29 @@ describe('Topbar Features & UtilityBar', () => {
       ),
       http.get(`${API_BASE}/api/v1/notifications`, () => HttpResponse.json(items)),
       http.patch(`${API_BASE}/api/v1/notifications/read-all`, () => {
+        readAllCalls += 1;
         unread = 0;
         items = items.map((i) => ({ ...i, read: true }));
-        return HttpResponse.json({ updated: 1 });
+        return HttpResponse.json({ updated: 16, unreadCount: 0 });
       }),
     );
 
     renderTopbar();
-    const bellBtn = await screen.findByRole('button', { name: /Notifications \(2 unread\)/i });
+    const bellBtn = await screen.findByRole('button', { name: /Notifications \(16 unread\)/i });
     await user.click(bellBtn);
 
     expect(await screen.findByText('Approval needed')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Mark all as read/i }));
-
     await waitFor(() => {
+      expect(readAllCalls).toBe(1);
       expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+      expect(screen.getByRole('menu', { name: 'Notifications' })).toBeInTheDocument();
     });
+
+    // Close and reopen while unreadCount === 0: should not make redundant read-all calls
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
+    expect(await screen.findByText('Approval needed')).toBeInTheDocument();
+    expect(readAllCalls).toBe(1);
   });
 
   it('opens account menu, asks logout confirmation, revokes session, and redirects to /login', async () => {
@@ -181,9 +189,9 @@ describe('Topbar Features & UtilityBar', () => {
     expect(useAuthStore.getState().status).toBe('unauthenticated');
   });
 
-  it('marks only displayed notification IDs as read via read-batch when opening NotificationsMenu', async () => {
+  it('retains unread badge on read-all failure and clears it on retry', async () => {
     const user = userEvent.setup();
-    let markedIds: number[] = [];
+    let shouldFail = true;
     let currentUnread = 3;
 
     server.use(
@@ -203,24 +211,14 @@ describe('Topbar Features & UtilityBar', () => {
             readAt: null,
             createdAt: '2026-12-11T10:00:00Z',
           },
-          {
-            id: 102,
-            notificationType: 'APPROVAL_PENDING',
-            title: 'Access request B',
-            message: 'Discord access',
-            entityType: 'APPROVAL',
-            entityId: 11,
-            read: false,
-            readAt: null,
-            createdAt: '2026-12-11T10:05:00Z',
-          },
         ]),
       ),
-      http.patch(`${API_BASE}/api/v1/notifications/read-batch`, async ({ request }) => {
-        const body = (await request.json()) as { ids: number[] };
-        markedIds = body.ids;
-        currentUnread = 1; // Simulate newly-arrived notification C remaining unread
-        return HttpResponse.json({ updated: 2, unreadCount: 1 });
+      http.patch(`${API_BASE}/api/v1/notifications/read-all`, () => {
+        if (shouldFail) {
+          return HttpResponse.json({ message: 'Transient error' }, { status: 500 });
+        }
+        currentUnread = 0;
+        return HttpResponse.json({ updated: 3, unreadCount: 0 });
       }),
     );
 
@@ -228,11 +226,106 @@ describe('Topbar Features & UtilityBar', () => {
     const bell = await screen.findByRole('button', { name: /Notifications \(3 unread\)/i });
     await user.click(bell);
 
+    // Badge remains visible while API fails and retry button appears
+    expect(await screen.findByRole('button', { name: /Retry mark read/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Notifications \(3 unread\)/i })).toBeInTheDocument();
+
+    shouldFail = false;
+    await user.click(screen.getByRole('button', { name: /Retry mark read/i }));
+
     await waitFor(() => {
-      expect(markedIds).toEqual([101, 102]);
-      expect(
-        screen.getByRole('button', { name: /Notifications \(1 unread\)/i }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    });
+  });
+
+  it('prevents duplicate concurrent read-all calls during rapid clicks and handles new arrivals on next open', async () => {
+    const user = userEvent.setup();
+    let readAllCalls = 0;
+    let unread = 2;
+    let resolveReadAll!: () => void;
+
+    server.use(
+      http.get(`${API_BASE}/api/v1/notifications/unread-count`, () =>
+        HttpResponse.json({ unreadCount: unread }),
+      ),
+      http.get(`${API_BASE}/api/v1/notifications`, () =>
+        HttpResponse.json([
+          {
+            id: 201,
+            notificationType: 'APPROVAL_PENDING',
+            title: 'Access request X',
+            message: 'Slack access',
+            entityType: 'APPROVAL',
+            entityId: 12,
+            read: unread === 0,
+            readAt: null,
+            createdAt: '2026-12-11T10:00:00Z',
+          },
+        ]),
+      ),
+      http.patch(`${API_BASE}/api/v1/notifications/read-all`, async () => {
+        readAllCalls += 1;
+        if (readAllCalls === 1) {
+          await new Promise<void>((resolve) => {
+            resolveReadAll = resolve;
+          });
+        }
+        const marked = unread;
+        unread = 0;
+        return HttpResponse.json({ updated: marked, unreadCount: 0 });
+      }),
+    );
+
+    renderTopbar();
+    const bell = await screen.findByRole('button', { name: /Notifications \(2 unread\)/i });
+
+    // Rapid open -> close -> open while first read-all is still in-flight
+    await user.click(bell);
+    await user.click(bell);
+    await user.click(bell);
+    expect(readAllCalls).toBe(1);
+    // Badge must not optimistically disappear before backend confirmation
+    expect(screen.getByRole('button', { name: /Notifications \(2 unread\)/i })).toBeInTheDocument();
+
+    resolveReadAll();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
+    });
+  });
+
+  it('isolates notification cache across account switches', async () => {
+    const unreadByUser: Record<number, number> = { 1: 4, 2: 0 };
+    server.use(
+      http.get(`${API_BASE}/api/v1/notifications/unread-count`, () => {
+        const uid = useAuthStore.getState().user?.id ?? 0;
+        return HttpResponse.json({ unreadCount: unreadByUser[uid] ?? 0 });
+      }),
+    );
+
+    const { rerender } = renderTopbar();
+    expect(
+      await screen.findByRole('button', { name: /Notifications \(4 unread\)/i }),
+    ).toBeInTheDocument();
+
+    // Switch authenticated user without manual cache flush -> isolated queryKey shows user 2's 0 unread
+    useAuthStore.getState().setSession('jwt-user-2', {
+      id: 2,
+      name: 'Rohit Shah',
+      email: 'rohit.shah@technova.example',
+      role: 'MANAGER',
+    });
+    rerender(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <Topbar />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Notifications' })).toBeInTheDocument();
     });
   });
 });

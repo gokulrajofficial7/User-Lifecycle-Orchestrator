@@ -48,8 +48,8 @@ public class NotificationController {
 
     @PatchMapping("/read-all")
     @Operation(summary = "Mark all notifications belonging to the current user as read")
-    public Map<String, Integer> markAllAsRead(@AuthenticationPrincipal UserPrincipal principal) {
-        return Map.of("updated", notificationService.markAllAsRead(principal.id()));
+    public NotificationService.BatchReadResult markAllAsRead(@AuthenticationPrincipal UserPrincipal principal) {
+        return notificationService.markAllAsRead(principal.id());
     }
 
     @PatchMapping("/read-batch")

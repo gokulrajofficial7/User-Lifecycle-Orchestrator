@@ -15,6 +15,7 @@ import com.ulo.common.exception.ResourceNotFoundException;
 import com.ulo.employees.Employee;
 import com.ulo.employees.EmployeeRepository;
 import com.ulo.employees.EmployeeStatus;
+import com.ulo.employees.EmployeeStatusService;
 import com.ulo.notifications.NotificationService;
 import com.ulo.policies.PolicyActionType;
 import com.ulo.policies.PolicySimulationResponse;
@@ -49,6 +50,8 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
     private NotificationService notificationService;
     @Autowired(required = false)
     private RecoveryEmailService recoveryEmailService;
+    @Autowired(required = false)
+    private EmployeeStatusService employeeStatusService;
 
     public ProvisioningService(ProvisioningTaskRepository taskRepository,
                                EmployeeRepository employeeRepository,
@@ -142,7 +145,87 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
     }
 
     @Transactional
+    public int recoverExpiredLeases(int batchSize, String actor) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        List<ProvisioningTask> expired = taskRepository.findExpiredRunningTasksForUpdate(
+                now,
+                PageRequest.of(0, Math.min(Math.max(batchSize, 1), 50))
+        );
+        if (expired.isEmpty()) {
+            return 0;
+        }
+        ConnectorExecutor executor = connectorExecutorProvider.getIfAvailable();
+        GrantReconciliationHook grantHook = grantHookProvider.getIfAvailable();
+        int recovered = 0;
+
+        for (ProvisioningTask task : expired) {
+            recovered++;
+            Employee employee = task.getEmployee();
+            auditService.record(
+                    actor,
+                    "PROVISIONING_TASK_LEASE_EXPIRED",
+                    "PROVISIONING_TASK",
+                    String.valueOf(task.getId()),
+                    Map.of("employeeId", employee.getId(), "attemptCount", task.getAttemptCount())
+            );
+
+            if (executor != null && executor.verify(task, employee)) {
+                task.setStatus(ProvisioningTaskStatus.DONE);
+                task.setExecutedAt(now);
+                task.setLockedUntil(null);
+                task.setErrorCode(null);
+                task.setErrorMessage(null);
+                taskRepository.save(task);
+                if (grantHook != null) {
+                    grantHook.onTaskSucceeded(task, employee, ConnectorOutcome.ok(employee.getEmployeeCode()));
+                }
+                auditService.record(
+                        actor,
+                        "PROVISIONING_TASK_DONE",
+                        "PROVISIONING_TASK",
+                        String.valueOf(task.getId()),
+                        Map.of("employeeId", employee.getId(), "recoveredViaVerify", true)
+                );
+            } else if (task.getAttemptCount() < task.getMaxAttempts()) {
+                long backoffSeconds = BASE_RETRY_SECONDS * (1L << Math.max(0, task.getAttemptCount() - 1));
+                task.setStatus(ProvisioningTaskStatus.FAILED_RETRYING);
+                task.setNextRetryAt(now.plusSeconds(backoffSeconds).truncatedTo(ChronoUnit.MICROS));
+                task.setLockedUntil(null);
+                task.setErrorCode("LEASE_EXPIRED");
+                task.setErrorMessage("Worker lease expired while RUNNING; scheduled for retry");
+                taskRepository.save(task);
+                auditService.record(
+                        actor,
+                        "PROVISIONING_TASK_RETRY_SCHEDULED",
+                        "PROVISIONING_TASK",
+                        String.valueOf(task.getId()),
+                        Map.of("attempt", task.getAttemptCount(), "errorCode", "LEASE_EXPIRED")
+                );
+            } else {
+                task.setStatus(ProvisioningTaskStatus.DEAD);
+                task.setLockedUntil(null);
+                task.setErrorCode("LEASE_EXPIRED");
+                task.setErrorMessage("Worker lease expired and max attempts reached");
+                taskRepository.save(task);
+                if (grantHook != null) {
+                    grantHook.onTaskFailed(task, employee, true);
+                }
+                auditService.record(
+                        actor,
+                        "PROVISIONING_TASK_DEAD",
+                        "PROVISIONING_TASK",
+                        String.valueOf(task.getId()),
+                        Map.of("attempt", task.getAttemptCount(), "errorCode", "LEASE_EXPIRED")
+                );
+            }
+            reconcileEmployeeStatus(employee, actor);
+        }
+        return recovered;
+    }
+
+    @Transactional
     public int runDueTasks(int batchSize, String actor) {
+        recoverExpiredLeases(batchSize, actor);
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         List<ProvisioningTask> claimed = taskRepository.findDueTasksForUpdate(
                 now,
@@ -225,9 +308,14 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
                 continue;
             }
 
-            ConnectorOutcome outcome = executor != null
-                    ? executor.execute(task, employee)
-                    : ConnectorOutcome.permanentError("NO_CONNECTOR", "No connector executor is registered");
+            ConnectorOutcome outcome;
+            if (task.getAttemptCount() > 1 && executor != null && executor.verify(task, employee)) {
+                outcome = ConnectorOutcome.revokedVerified(employee.getEmployeeCode(), false);
+            } else {
+                outcome = executor != null
+                        ? executor.execute(task, employee)
+                        : ConnectorOutcome.permanentError("NO_CONNECTOR", "No connector executor is registered");
+            }
 
             if (outcome.success()) {
                 task.setStatus(ProvisioningTaskStatus.DONE);
@@ -316,7 +404,7 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
                 }
             }
 
-            reconcileEmployeeStatus(employee);
+            reconcileEmployeeStatus(employee, actor);
         }
 
         return processed;
@@ -393,7 +481,11 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
         return ProvisioningTaskResponse.from(saved);
     }
 
-    private void reconcileEmployeeStatus(Employee employee) {
+    private void reconcileEmployeeStatus(Employee employee, String actor) {
+        if (employeeStatusService != null) {
+            employeeStatusService.recomputeStatus(employee, actor);
+            return;
+        }
         List<ProvisioningTask> planTasks = taskRepository.findAllByEmployeeIdAndPlanVersion(
                 employee.getId(), employee.getPlanVersion()
         );

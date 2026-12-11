@@ -52,11 +52,12 @@ public class NotificationService {
     }
 
     @Transactional
-    public int markAllAsRead(Long userId) {
-        return notificationRepository.markAllReadByRecipientUserId(
+    public BatchReadResult markAllAsRead(Long userId) {
+        int updated = notificationRepository.markAllReadByRecipientUserId(
                 userId,
                 Instant.now().truncatedTo(ChronoUnit.MICROS)
         );
+        return new BatchReadResult(updated, unreadCount(userId));
     }
 
     @Transactional

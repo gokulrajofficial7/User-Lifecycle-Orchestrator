@@ -2,6 +2,7 @@ package com.ulo;
 
 import com.ulo.connectors.ConnectorProperties;
 import com.ulo.demo.DemoDataProperties;
+import com.ulo.lifecycle.HrEventProperties;
 import com.ulo.lifecycle.RequestGeneratorProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -15,7 +16,8 @@ import java.util.TimeZone;
 @EnableConfigurationProperties({
         ConnectorProperties.class,
         DemoDataProperties.class,
-        RequestGeneratorProperties.class
+        RequestGeneratorProperties.class,
+        HrEventProperties.class
 })
 public class UloApplication {
 

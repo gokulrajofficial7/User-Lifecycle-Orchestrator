@@ -115,7 +115,37 @@
     - *Where:* `ApprovalService.java`, `EmployeeService.java`. *Why:* Prevents partial/inconsistent states on failure.
     - *Viva Q:* Why does `AuditService` have `REQUIRES_NEW`? *A:* So failed login attempts are still audited even if the outer login flow fails/throws.
 
-24. **What limitations remain?**
-    - *Explanation:* `/workflows`, `/residue`, and `/reports` are honest placeholder views awaiting dedicated backend endpoints, and external SaaS connectors require provider API tokens.
-    - *Where:* `App.tsx` (`PlaceholderPage`), `connectors/`. *Why:* Transparent scope reporting.
-    - *Viva Q:* Are any mock arrays used on `/people` or `/audit`? *A:* No, all displayed records come from MySQL via Spring Boot APIs.
+24. **How do `/workflows`, `/residue`, and `/reports` work?**
+    - *Explanation:* All three pages are backed by live MySQL endpoints (`WorkflowController`, `ResidueController`, `ReportsController`), showing real provisioning tasks, residue findings, reconciliation runs, and Time-to-Revoke / lifecycle metrics.
+    - *Where:* `WorkflowsPage.tsx`, `ResiduePage.tsx`, `ReportsPage.tsx`. *Why:* Zero fabricated placeholder arrays.
+    - *Viva Q:* Are any mock arrays used on `/people`, `/residue`, or `/audit`? *A:* No, all displayed records come from MySQL via Spring Boot APIs.
+
+25. **How does HMAC-SHA256 HR webhook authentication work?**
+    - *Explanation:* `POST /api/v1/integrations/hr/events` verifies `X-ULO-Timestamp` (replay window) and `X-ULO-Signature` using constant-time `MessageDigest.isEqual` over `<timestamp>.<rawBody>`, deduplicates by `hr_events.event_id`, and quarantines unknown/incomplete employees.
+    - *Where:* `HrWebhookController.java`, `HrWebhookSignatureVerifier.java`, `HrEventOrchestrationService.java`. *Why:* Prevents spoofed or replayed termination events from revoking access.
+    - *Viva Q:* What happens if an attacker replays an old webhook? *A:* Either the timestamp fails the replay window (`401`) or the unique `event_id` returns an idempotent no-op.
+
+26. **How does `EmployeeStatusService` prevent inconsistent employee states?**
+    - *Explanation:* `EmployeeStatusService` is the single owner of `Employee.status`, computing `PROVISIONING`, `PENDING_APPROVAL`, `CHANGE_REQUIRES_REVIEW`, `PARTIAL_FAILURE`, `AUTO_REVOKING`, `PROVISIONED`, or `REVOKED` from tasks, approvals, and verified grants.
+    - *Where:* `EmployeeStatusService.java`. *Why:* Prevents controllers or partial tasks from falsely marking an employee `REVOKED` or `PROVISIONED`.
+    - *Viva Q:* What happens when a Mover approval is rejected or expires? *A:* `EmployeeStatusService` preserves persisted attributes and completed revocations and sets `CHANGE_REQUIRES_REVIEW` rather than reverting to `DRAFT`.
+
+27. **How does Mover desired-state diffing work?**
+    - *Explanation:* ULO evaluates `JOINER ∪ MOVER` policies against the employee's new attributes and compares against current `ACTIVE` / `PENDING_USER` `access_grants` to compute `ADDED`, `REMOVED`, and `RETAINED`.
+    - *Where:* `ApprovalService.buildEffectivePlan(...)`. *Why:* Immediately revokes obsolete `REMOVED` access without waiting for approval, while gating only newly added sensitive grants.
+    - *Viva Q:* Can a `MOVER` policy directly define `REMOVE_FROM_TEAM`? *A:* No, `PolicyValidator` restricts `REMOVE_FROM_TEAM`, `REMOVE_ROLE`, and `KICK` to `LEAVER` policies; Mover removals come strictly from the desired-state diff.
+
+28. **How does outbox lease recovery and verify-before-retry work?**
+    - *Explanation:* `RUNNING` tasks hold a `120s` `locked_until` lease. If a worker crashes, `ProvisioningService.recoverExpiredLeases` finds expired `RUNNING` tasks, calls `ConnectorExecutor.verify()` to check whether the remote action already succeeded, and otherwise schedules exponential backoff or `DEAD`.
+    - *Where:* `ProvisioningService.java`, `ProvisioningTaskRepository.java`, `ReconciliationService.java`. *Why:* Prevents stuck tasks and duplicate remote operations.
+    - *Viva Q:* Why call `verify()` before retrying? *A:* If the previous HTTP call succeeded remotely before a crash, `verify()` marks it `DONE` instead of repeating the operation.
+
+29. **How does the Discord JDA `GuildMemberJoin` listener work safely?**
+    - *Explanation:* `DiscordJdaLifecycleManager` starts JDA (`GatewayIntent.GUILD_MEMBERS`) when credentials exist and delegates to `DiscordGuildMemberJoinService`, which validates guild ID, exact `employees.discord_id`, active lifecycle status (rejecting `REVOKED`/`AUTO_REVOKING`), `PENDING_USER` grant, `AWAITING_USER` task, `planVersion`, and invite expiry before assigning and verifying the role.
+    - *Where:* `DiscordJdaLifecycleManager.java`, `DiscordGuildMemberJoinService.java`, `DiscordConnector.java`. *Why:* Prevents revoked or unmapped users from receiving roles merely by joining the server.
+    - *Viva Q:* Does ULO hold a database transaction open while calling Discord? *A:* No, it uses validate → Discord HTTP calls → remote verify → short finalization transaction.
+
+30. **What is Testcontainers and how is it used?**
+    - *Explanation:* `MySqlFlywayContainerIT` spins up an isolated disposable `mysql:8.0` Docker container, applies all `V1`–`V24` Flyway migrations, and verifies tables (`hr_events`, `reconciliation_runs`, `notifications`) and columns without touching `ulo_db`.
+    - *Where:* `MySqlFlywayContainerIT.java`. *Why:* Proves real MySQL schema compatibility beyond H2 unit tests (requires Docker daemon running).
+    - *Viva Q:* Why not run integration tests directly against `ulo_db`? *A:* Disposable containers prevent test runs from mutating or wiping demo/production data.

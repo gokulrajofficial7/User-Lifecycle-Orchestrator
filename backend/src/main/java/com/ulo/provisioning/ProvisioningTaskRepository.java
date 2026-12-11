@@ -1,5 +1,6 @@
 package com.ulo.provisioning;
 
+import com.ulo.policies.PolicyApp;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -26,6 +27,8 @@ public interface ProvisioningTaskRepository extends JpaRepository<ProvisioningTa
 
     List<ProvisioningTask> findAllByEmployeeIdAndStatusIn(Long employeeId, List<ProvisioningTaskStatus> statuses);
 
+    List<ProvisioningTask> findAllByEmployeeIdAndTargetSystemAndStatus(Long employeeId, PolicyApp targetSystem, ProvisioningTaskStatus status);
+
     List<ProvisioningTask> findAllByApprovalRequestId(Long approvalRequestId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -41,4 +44,14 @@ public interface ProvisioningTaskRepository extends JpaRepository<ProvisioningTa
             ORDER BY t.createdAt ASC
             """)
     List<ProvisioningTask> findDueTasksForUpdate(@Param("now") Instant now, Pageable pageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT t FROM ProvisioningTask t
+            WHERE t.status = com.ulo.provisioning.ProvisioningTaskStatus.RUNNING
+              AND t.lockedUntil IS NOT NULL
+              AND t.lockedUntil < :now
+            ORDER BY t.lockedUntil ASC
+            """)
+    List<ProvisioningTask> findExpiredRunningTasksForUpdate(@Param("now") Instant now, Pageable pageable);
 }

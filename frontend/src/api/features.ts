@@ -78,8 +78,8 @@ export function markNotificationRead(id: number): Promise<NotificationDto> {
   });
 }
 
-export function markAllNotificationsRead(): Promise<{ updated: number }> {
-  return apiFetch<{ updated: number }>('/api/v1/notifications/read-all', {
+export function markAllNotificationsRead(): Promise<{ updated: number; unreadCount: number }> {
+  return apiFetch<{ updated: number; unreadCount: number }>('/api/v1/notifications/read-all', {
     method: 'PATCH',
   });
 }

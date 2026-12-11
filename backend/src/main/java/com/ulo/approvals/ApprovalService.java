@@ -13,6 +13,7 @@ import com.ulo.common.exception.ResourceNotFoundException;
 import com.ulo.employees.Employee;
 import com.ulo.employees.EmployeeRepository;
 import com.ulo.employees.EmployeeStatus;
+import com.ulo.employees.EmployeeStatusService;
 import com.ulo.users.AccountSecurityStatus;
 import com.ulo.grants.AccessGrant;
 import com.ulo.grants.AccessGrantRepository;
@@ -79,6 +80,8 @@ public class ApprovalService {
     private AccessGrantRepository accessGrantRepository;
     @Autowired(required = false)
     private ObjectProvider<AccessGrantService> accessGrantServiceProvider;
+    @Autowired(required = false)
+    private EmployeeStatusService employeeStatusService;
 
     public ApprovalService(ApprovalRequestRepository approvalRequestRepository,
                            EmployeeRepository employeeRepository,
@@ -110,18 +113,43 @@ public class ApprovalService {
             throw new ForbiddenException("Access denied");
         }
 
+        User requester = userRepository.findById(principal.id()).orElse(null);
+        return executeLifecyclePlan(employee, trigger, requester, principal.email(), null, false);
+    }
+
+    @Transactional
+    public LifecycleTriggerResponse triggerSystemLifecycle(
+            Long employeeId,
+            PolicyTrigger trigger,
+            String actor,
+            Instant revocationDueAt,
+            boolean emergency
+    ) {
+        Employee employee = employeeRepository.findById(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+        return executeLifecyclePlan(employee, trigger, null, actor, revocationDueAt, emergency);
+    }
+
+    private LifecycleTriggerResponse executeLifecyclePlan(
+            Employee employee,
+            PolicyTrigger trigger,
+            User requester,
+            String actor,
+            Instant revocationDueAt,
+            boolean emergency
+    ) {
         if (employee.getAccountSecurityStatus() == AccountSecurityStatus.SUSPENDED && trigger != PolicyTrigger.LEAVER) {
             throw new ConflictException("Cannot trigger provisioning lifecycle while the account is suspended.");
         }
         validateTriggerTransition(employee.getStatus(), trigger);
 
-        // Cancel any superseded PENDING approvals for this employee
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         List<ApprovalRequest> existingPending = approvalRequestRepository.findAllByEmployeeIdAndStatus(
-                employeeId, ApprovalStatus.PENDING
+                employee.getId(), ApprovalStatus.PENDING
         );
         for (ApprovalRequest stale : existingPending) {
             stale.setStatus(ApprovalStatus.CANCELLED);
-            stale.setDecidedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
+            stale.setDecidedAt(now);
             stale.setDecisionReason("Superseded by new " + trigger + " lifecycle trigger");
             approvalRequestRepository.save(stale);
         }
@@ -132,32 +160,58 @@ public class ApprovalService {
                 employee.getEmploymentType(),
                 employee.getLocation()
         );
-        PolicySimulationResponse plan = policyEvaluationService.evaluate(
-                trigger, subject, policyRepository.findAllByOrderByPriorityAscIdAsc()
-        );
+        var allPolicies = policyRepository.findAllByOrderByPriorityAscIdAsc();
+        PolicySimulationResponse plan = buildEffectivePlan(employee, trigger, subject, allPolicies, now, revocationDueAt, emergency);
 
         long nextPlanVersion = (employee.getPlanVersion() != null ? employee.getPlanVersion() : 0L) + 1L;
         employee.setPlanVersion(nextPlanVersion);
 
-        if (plan.requiresApproval()) {
-            User requester = userRepository.findById(principal.id()).orElse(null);
+        if (trigger == PolicyTrigger.LEAVER && provisioningTaskRepository != null) {
+            List<ProvisioningTask> openTasks = provisioningTaskRepository.findAllByEmployeeIdAndStatusIn(
+                    employee.getId(),
+                    List.of(ProvisioningTaskStatus.PENDING, ProvisioningTaskStatus.FAILED_RETRYING)
+            );
+            for (ProvisioningTask openTask : openTasks) {
+                openTask.setStatus(ProvisioningTaskStatus.CANCELLED);
+                openTask.setLockedUntil(null);
+                openTask.setErrorCode("SUPERSEDED_BY_LEAVER");
+                openTask.setErrorMessage("Cancelled because LEAVER lifecycle v" + nextPlanVersion + " started");
+                provisioningTaskRepository.save(openTask);
+            }
+        }
+
+        // Routine LEAVER revocations must never be blocked by manager approval.
+        boolean requiresApproval = trigger != PolicyTrigger.LEAVER && plan.requiresApproval();
+
+        if (requiresApproval) {
+            // For MOVER, immediately dispatch any REMOVED revocations + non-grant actions before gating ADDED grants
+            if (trigger == PolicyTrigger.MOVER) {
+                PolicySimulationResponse immediateMoverPlan = extractImmediateMoverActions(plan);
+                if (!immediateMoverPlan.actions().isEmpty()) {
+                    dispatchIfAvailable(employee, immediateMoverPlan, null, actor);
+                }
+            }
+
+            PolicySimulationResponse approvalPlan = trigger == PolicyTrigger.MOVER
+                    ? extractApprovalMoverActions(plan)
+                    : plan;
+
             ApprovalRequest req = new ApprovalRequest();
             req.setEmployee(employee);
             req.setRequestedByUser(requester);
             req.setLifecycleAction(trigger);
             req.setStatus(ApprovalStatus.PENDING);
             req.setPlanVersion(nextPlanVersion);
-            req.setPlanJson(serializePlan(plan));
+            req.setPlanJson(serializePlan(approvalPlan));
             req.setNonce(UUID.randomUUID().toString());
             req.setTokenHash(sha256Hex(UUID.randomUUID().toString() + ":" + req.getNonce()));
-            req.setExpiresAt(Instant.now().plus(APPROVAL_TTL_HOURS, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS));
+            req.setExpiresAt(now.plus(APPROVAL_TTL_HOURS, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS));
 
-            employee.setStatus(EmployeeStatus.PENDING_APPROVAL);
-            employeeRepository.save(employee);
+            setEmployeeStatus(employee, EmployeeStatus.PENDING_APPROVAL, actor, "approval_required_" + trigger.name());
             ApprovalRequest savedReq = approvalRequestRepository.save(req);
 
             auditService.record(
-                    principal.email(),
+                    actor,
                     "APPROVAL_REQUESTED",
                     "APPROVAL_REQUEST",
                     String.valueOf(savedReq.getId()),
@@ -165,7 +219,7 @@ public class ApprovalService {
                             "employeeId", employee.getId(),
                             "trigger", trigger.name(),
                             "planVersion", nextPlanVersion,
-                            "actionCount", plan.actions().size()
+                            "actionCount", approvalPlan.actions().size()
                     )
             );
 
@@ -210,13 +264,29 @@ public class ApprovalService {
             );
         }
 
-        employee.setStatus(trigger == PolicyTrigger.LEAVER ? EmployeeStatus.AUTO_REVOKING : EmployeeStatus.PROVISIONING);
-        employeeRepository.save(employee);
+        EmployeeStatus initialStatus = trigger == PolicyTrigger.LEAVER
+                ? EmployeeStatus.AUTO_REVOKING
+                : EmployeeStatus.PROVISIONING;
+        setEmployeeStatus(employee, initialStatus, actor, "lifecycle_triggered_" + trigger.name());
 
-        int tasksCreated = dispatchIfAvailable(employee, plan, null, principal.email());
+        int tasksCreated = dispatchIfAvailable(employee, plan, null, actor);
+
+        if (trigger == PolicyTrigger.LEAVER && notificationService != null) {
+            String title = (emergency ? "Emergency offboarding: " : "Offboarding started: ") + employee.getName();
+            String msg = "Automated revocation plan v" + nextPlanVersion + " queued " + tasksCreated + " task(s).";
+            String dedupe = "leaver:v" + nextPlanVersion + ":" + employee.getId();
+            notificationService.notifyHrAdmins("LEAVER_INITIATED", title, msg, "EMPLOYEE", employee.getId(), dedupe);
+            if (employee.getManager() != null) {
+                notificationService.notifyUser(employee.getManager().getId(), "LEAVER_INITIATED", title, msg, "EMPLOYEE", employee.getId(), dedupe);
+            }
+        }
+
+        if (tasksCreated == 0 && employeeStatusService != null) {
+            employeeStatusService.recomputeStatus(employee, actor);
+        }
 
         auditService.record(
-                principal.email(),
+                actor,
                 "LIFECYCLE_TRIGGERED",
                 "EMPLOYEE",
                 String.valueOf(employee.getId()),
@@ -224,7 +294,8 @@ public class ApprovalService {
                         "trigger", trigger.name(),
                         "planVersion", nextPlanVersion,
                         "requiresApproval", false,
-                        "tasksCreated", tasksCreated
+                        "tasksCreated", tasksCreated,
+                        "emergency", emergency
                 )
         );
 
@@ -236,6 +307,179 @@ public class ApprovalService {
                 tasksCreated,
                 false
         );
+    }
+
+    private PolicySimulationResponse buildEffectivePlan(
+            Employee employee,
+            PolicyTrigger trigger,
+            PolicySimulationRequest.Subject subject,
+            List<com.ulo.policies.Policy> allPolicies,
+            Instant now,
+            Instant revocationDueAt,
+            boolean emergency
+    ) {
+        if (trigger == PolicyTrigger.LEAVER) {
+            if (employee.getRevocationDueAt() == null || emergency) {
+                employee.setRevocationDueAt(revocationDueAt != null ? revocationDueAt.truncatedTo(ChronoUnit.MICROS) : now);
+            }
+            PolicySimulationResponse policyPlan = policyEvaluationService.evaluate(PolicyTrigger.LEAVER, subject, allPolicies);
+            List<PolicySimulationResponse.SimulatedAction> merged = new ArrayList<>(policyPlan.actions());
+            Set<String> seen = new LinkedHashSet<>();
+            for (var a : merged) {
+                seen.add(a.app().name() + ":" + a.type().name() + ":" + extractEntitlementKey(a.params(), a.type()));
+            }
+            if (accessGrantRepository != null) {
+                List<AccessGrant> activeOrPending = accessGrantRepository.findAllByEmployeeIdOrderByGrantedAtDesc(employee.getId())
+                        .stream()
+                        .filter(g -> g.getStatus() == AccessGrantStatus.ACTIVE || g.getStatus() == AccessGrantStatus.PENDING_USER)
+                        .toList();
+                for (AccessGrant grant : activeOrPending) {
+                    PolicyActionType revokeOp = switch (grant.getTargetSystem()) {
+                        case GITHUB -> PolicyActionType.REMOVE_FROM_TEAM;
+                        case DISCORD -> PolicyActionType.REMOVE_ROLE;
+                        default -> null;
+                    };
+                    if (revokeOp == null) {
+                        continue;
+                    }
+                    String dedupe = grant.getTargetSystem().name() + ":" + revokeOp.name() + ":" + grant.getEntitlementKey();
+                    if (seen.add(dedupe)) {
+                        Map<String, String> params = new LinkedHashMap<>();
+                        if (grant.getTargetSystem() == PolicyApp.GITHUB) {
+                            params.put("team", grant.getEntitlementKey());
+                        } else {
+                            params.put("role", grant.getEntitlementKey());
+                        }
+                        if (grant.getStatus() == AccessGrantStatus.PENDING_USER) {
+                            params.put("invalidateInvite", "true");
+                        }
+                        merged.add(new PolicySimulationResponse.SimulatedAction(
+                                grant.getTargetSystem(), revokeOp, params, List.of()
+                        ));
+                    }
+                }
+            }
+            return new PolicySimulationResponse(
+                    policyPlan.matchedPolicies(),
+                    policyPlan.unmatchedPolicies(),
+                    merged,
+                    false,
+                    policyPlan.defaultExpiryDays(),
+                    policyPlan.warnings()
+            );
+        }
+
+        if (trigger == PolicyTrigger.MOVER && accessGrantRepository != null) {
+            List<AccessGrant> currentGrants = accessGrantRepository.findAllByEmployeeIdOrderByGrantedAtDesc(employee.getId())
+                    .stream()
+                    .filter(g -> g.getStatus() == AccessGrantStatus.ACTIVE || g.getStatus() == AccessGrantStatus.PENDING_USER)
+                    .toList();
+
+            PolicySimulationResponse joinerPlan = policyEvaluationService.evaluate(PolicyTrigger.JOINER, subject, allPolicies);
+            PolicySimulationResponse moverPlan = policyEvaluationService.evaluate(PolicyTrigger.MOVER, subject, allPolicies);
+
+            Map<String, PolicySimulationResponse.SimulatedAction> desiredGrants = new LinkedHashMap<>();
+            List<PolicySimulationResponse.SimulatedAction> nonGrantMoverActions = new ArrayList<>();
+            for (var action : joinerPlan.actions()) {
+                if (isGrantAction(action.type())) {
+                    String key = action.app().name() + ":" + extractEntitlementKey(action.params(), action.type());
+                    desiredGrants.putIfAbsent(key, action);
+                }
+            }
+            for (var action : moverPlan.actions()) {
+                if (isGrantAction(action.type())) {
+                    String key = action.app().name() + ":" + extractEntitlementKey(action.params(), action.type());
+                    desiredGrants.putIfAbsent(key, action);
+                } else if (!isRevokeAction(action.type())) {
+                    nonGrantMoverActions.add(action);
+                }
+            }
+
+            Set<String> currentKeys = new LinkedHashSet<>();
+            List<PolicySimulationResponse.SimulatedAction> diffActions = new ArrayList<>();
+            for (AccessGrant current : currentGrants) {
+                String key = current.getTargetSystem().name() + ":" + current.getEntitlementKey();
+                currentKeys.add(key);
+                if (!desiredGrants.containsKey(key)) {
+                    PolicyActionType revokeOp = current.getTargetSystem() == PolicyApp.GITHUB
+                            ? PolicyActionType.REMOVE_FROM_TEAM
+                            : (current.getTargetSystem() == PolicyApp.DISCORD ? PolicyActionType.REMOVE_ROLE : null);
+                    if (revokeOp != null) {
+                        Map<String, String> params = new LinkedHashMap<>();
+                        params.put(current.getTargetSystem() == PolicyApp.GITHUB ? "team" : "role", current.getEntitlementKey());
+                        if (current.getStatus() == AccessGrantStatus.PENDING_USER) {
+                            params.put("invalidateInvite", "true");
+                        }
+                        diffActions.add(new PolicySimulationResponse.SimulatedAction(
+                                current.getTargetSystem(), revokeOp, params, List.of()
+                        ));
+                    }
+                }
+            }
+
+            boolean addedRequiresApproval = false;
+            for (var entry : desiredGrants.entrySet()) {
+                if (!currentKeys.contains(entry.getKey())) {
+                    diffActions.add(entry.getValue());
+                    if (moverPlan.requiresApproval() || joinerPlan.requiresApproval()) {
+                        addedRequiresApproval = true;
+                    }
+                }
+            }
+            diffActions.addAll(nonGrantMoverActions);
+
+            List<PolicySimulationResponse.MatchedPolicy> matchedPolicies = new ArrayList<>(joinerPlan.matchedPolicies());
+            matchedPolicies.addAll(moverPlan.matchedPolicies());
+            List<PolicySimulationResponse.UnmatchedPolicy> unmatchedPolicies = new ArrayList<>(moverPlan.unmatchedPolicies());
+            return new PolicySimulationResponse(
+                    matchedPolicies.stream().distinct().toList(),
+                    unmatchedPolicies,
+                    diffActions,
+                    addedRequiresApproval,
+                    moverPlan.defaultExpiryDays() != null ? moverPlan.defaultExpiryDays() : joinerPlan.defaultExpiryDays(),
+                    moverPlan.warnings()
+            );
+        }
+
+        return policyEvaluationService.evaluate(trigger, subject, allPolicies);
+    }
+
+    private PolicySimulationResponse extractImmediateMoverActions(PolicySimulationResponse plan) {
+        List<PolicySimulationResponse.SimulatedAction> immediate = plan.actions().stream()
+                .filter(a -> isRevokeAction(a.type()) || !isGrantAction(a.type()))
+                .toList();
+        return new PolicySimulationResponse(plan.matchedPolicies(), plan.unmatchedPolicies(), immediate, false, plan.defaultExpiryDays(), plan.warnings());
+    }
+
+    private PolicySimulationResponse extractApprovalMoverActions(PolicySimulationResponse plan) {
+        List<PolicySimulationResponse.SimulatedAction> gated = plan.actions().stream()
+                .filter(a -> isGrantAction(a.type()))
+                .toList();
+        return new PolicySimulationResponse(plan.matchedPolicies(), plan.unmatchedPolicies(), gated, plan.requiresApproval(), plan.defaultExpiryDays(), plan.warnings());
+    }
+
+    private boolean isGrantAction(PolicyActionType type) {
+        return type == PolicyActionType.ADD_TO_TEAM || type == PolicyActionType.ASSIGN_ROLE;
+    }
+
+    private boolean isRevokeAction(PolicyActionType type) {
+        return type == PolicyActionType.REMOVE_FROM_TEAM || type == PolicyActionType.REMOVE_ROLE || type == PolicyActionType.KICK;
+    }
+
+    private String extractEntitlementKey(Map<String, String> params, PolicyActionType type) {
+        if (params != null && !params.isEmpty()) {
+            return params.values().iterator().next();
+        }
+        return type.name();
+    }
+
+    private void setEmployeeStatus(Employee employee, EmployeeStatus status, String actor, String reason) {
+        if (employeeStatusService != null) {
+            employeeStatusService.transitionStatus(employee, status, actor, reason);
+        } else {
+            employee.setStatus(status);
+            employeeRepository.save(employee);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -802,7 +1046,10 @@ public class ApprovalService {
             }
             approvalRequestRepository.save(req);
             if (req.getTargetGrantId() == null && req.getEmployee().getStatus() == EmployeeStatus.PENDING_APPROVAL) {
-                recomputeEmployeeStatusAfterCancel(req.getEmployee(), ApprovalStatus.PENDING);
+                EmployeeStatus fallback = req.getLifecycleAction() == PolicyTrigger.MOVER
+                        ? EmployeeStatus.CHANGE_REQUIRES_REVIEW
+                        : EmployeeStatus.DRAFT;
+                setEmployeeStatus(req.getEmployee(), fallback, "system", "approval_expired");
             }
             auditService.record(
                     "system",

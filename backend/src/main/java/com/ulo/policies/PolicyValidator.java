@@ -16,6 +16,9 @@ public class PolicyValidator {
         List<String> warnings = new ArrayList<>();
 
         if (request.conditions() == null || request.conditions().isEmpty()) {
+            if (request.trigger() == PolicyTrigger.JOINER || request.trigger() == PolicyTrigger.MOVER) {
+                throw new BadRequestException(request.trigger() + " policies must define at least one condition");
+            }
             warnings.add("Policy has empty conditions and will match all subjects for trigger " + request.trigger());
         } else {
             validateConditionList(request.conditions().all(), "all");
@@ -30,6 +33,12 @@ public class PolicyValidator {
             PolicyAction action = request.actions().get(i);
             if (action.app() == null || action.type() == null) {
                 throw new BadRequestException("Action at index " + i + " must specify both app and type");
+            }
+            if ((action.type() == PolicyActionType.REMOVE_FROM_TEAM
+                    || action.type() == PolicyActionType.REMOVE_ROLE
+                    || action.type() == PolicyActionType.KICK)
+                    && request.trigger() != PolicyTrigger.LEAVER) {
+                throw new BadRequestException(action.type() + " is allowed only in LEAVER policies");
             }
             if (action.params() != null) {
                 for (var entry : action.params().entrySet()) {

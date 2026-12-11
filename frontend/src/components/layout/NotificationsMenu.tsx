@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck, Loader2 } from 'lucide-react';
+import { Bell, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   getUnreadNotificationCount,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
-  markNotificationsBatchRead,
   type NotificationDto,
 } from '@/api/features';
 import { useAuthStore, type UserRole } from '@/stores/authStore';
@@ -58,18 +57,18 @@ export function NotificationsMenu() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const containerRef = useRef<HTMLDivElement>(null);
-  const markedInSessionRef = useRef<Set<number>>(new Set());
+  const wasOpenRef = useRef(false);
   const [open, setOpen] = useState(false);
 
   const unreadQuery = useQuery({
-    queryKey: ['notifications', 'unread-count'],
+    queryKey: ['notifications', 'unread-count', user?.id ?? null],
     queryFn: getUnreadNotificationCount,
     refetchInterval: 30_000,
     staleTime: 10_000,
   });
 
   const listQuery = useQuery({
-    queryKey: ['notifications', 'list'],
+    queryKey: ['notifications', 'list', user?.id ?? null],
     queryFn: listNotifications,
     enabled: open,
     staleTime: 5_000,
@@ -84,42 +83,35 @@ export function NotificationsMenu() {
 
   const markAllMutation = useMutation({
     mutationFn: markAllNotificationsRead,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onMutate: async () => {
+      await queryClient.cancelQueries({
+        queryKey: ['notifications', 'unread-count', user?.id ?? null],
+      });
     },
-  });
-
-  const markBatchMutation = useMutation({
-    mutationFn: (ids: number[]) => markNotificationsBatchRead(ids),
     onSuccess: async (res) => {
-      queryClient.setQueryData(['notifications', 'unread-count'], {
+      queryClient.setQueryData(['notifications', 'unread-count', user?.id ?? null], {
         unreadCount: res.unreadCount,
       });
       await queryClient.invalidateQueries({ queryKey: ['notifications'] });
-    },
-    onError: (_err, ids) => {
-      for (const id of ids) {
-        markedInSessionRef.current.delete(id);
-      }
     },
   });
 
   useEffect(() => {
     if (!open) {
-      markedInSessionRef.current.clear();
+      wasOpenRef.current = false;
       return;
     }
-    const displayed = listQuery.data ?? [];
-    const unreadIds = displayed
-      .filter((item) => !item.read && !markedInSessionRef.current.has(item.id))
-      .map((item) => item.id);
-    if (unreadIds.length === 0) return;
-    for (const id of unreadIds) {
-      markedInSessionRef.current.add(id);
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+
+    const currentUnread = unreadQuery.data?.unreadCount ?? 0;
+    const hasDisplayedUnread = (listQuery.data ?? []).some((item) => !item.read);
+    if ((currentUnread > 0 || hasDisplayedUnread) && !markAllMutation.isPending) {
+      markAllMutation.mutate();
     }
-    markBatchMutation.mutate(unreadIds);
+    // Only trigger on genuine CLOSED -> OPEN transitions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, listQuery.data]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -182,15 +174,16 @@ export function NotificationsMenu() {
         >
           <div className="flex items-center justify-between border-b border-border-light px-4 py-2.5">
             <span className="text-[0.875rem] font-semibold text-primary-text">Notifications</span>
-            <button
-              type="button"
-              disabled={unreadCount === 0 || markAllMutation.isPending}
-              onClick={() => markAllMutation.mutate()}
-              className="inline-flex items-center gap-1 text-[0.75rem] font-semibold text-accent-teal hover:underline disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Mark all as read
-            </button>
+            {markAllMutation.isError && (
+              <button
+                type="button"
+                disabled={markAllMutation.isPending}
+                onClick={() => markAllMutation.mutate()}
+                className="text-[0.75rem] font-semibold text-status-failed-text hover:underline disabled:opacity-40"
+              >
+                Retry mark read
+              </button>
+            )}
           </div>
 
           <div className="max-h-[22rem] divide-y divide-border-light overflow-y-auto">

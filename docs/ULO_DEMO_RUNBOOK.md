@@ -75,3 +75,11 @@ Open **http://localhost:5173/login** in your browser.
 - **Login Landing:** `HR_ADMIN` and `MANAGER` always land on `/dashboard` after login; open `/approvals`, `/access`, or `/people` manually from the sidebar.
 - **Notifications:** Opening the header bell automatically marks only the currently displayed notifications as read (`PATCH /api/v1/notifications/read-batch`); newly arriving notifications remain unread until viewed.
 - **Expired Requests & Remove Access (`/access`):** Use **Expired requests** to inspect 48-hour expired requests (never active grants). Clicking **Remove Access** opens a confirmation drawer; on confirm, processing is attempted immediately after commit and polled every 10s by `ProvisioningWorkerJob` while the UI auto-refreshes every 3s until terminal completion.
+
+## 5. Automation-First HR Event Ingestion & Reconciliation
+- **Environment Variable:** Set `ULO_HR_WEBHOOK_SECRET` (never commit secrets) when testing signed HR webhook ingestion (`POST /api/v1/integrations/hr/events` with `X-ULO-Timestamp` and `X-ULO-Signature: sha256=<hmac>`).
+- **Automatic Triggers:**
+  - `POST /api/v1/integrations/hr/events`: Verifies constant-time `HmacSHA256` over `<timestamp>.<rawBody>`, enforces `ulo.hr-events.replay-window-seconds` (`300s`), deduplicates by `event_id` (`hr_events`), quarantines unknown/incomplete payloads, and dispatches `JOINER` / `MOVER` (desired-state diff) / `LEAVER` (approval-free grant enumeration) without requiring any logged-in user.
+  - `ExitDateLifecycleJob`: Scans `employees.expiry_date <= today` in `ulo.hr-events.business-zone` and triggers idempotent `LEAVER` plans (`exit-date:{id}:{date}`).
+- **Background Worker & Reconciliation:** `ProvisioningWorkerJob` recovers expired `RUNNING` leases (`recoverExpiredLeases`), runs verify-before-retry (`ConnectorExecutor.verify`), and `ReconciliationJob` / `POST /api/v1/residue/reconcile` (`HR_ADMIN`) records `reconciliation_runs` alongside `ResidueService` findings.
+- **Notifications:** Opening the header bell (`CLOSED -> OPEN`) calls `PATCH /api/v1/notifications/read-all`, persists read state in MySQL, and hides the unread badge only after backend confirmation.

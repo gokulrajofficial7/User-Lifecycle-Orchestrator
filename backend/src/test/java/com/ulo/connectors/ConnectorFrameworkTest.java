@@ -79,4 +79,54 @@ class ConnectorFrameworkTest {
 
         server.verify();
     }
+
+    @Test
+    void githubForbiddenIsPermanentAndDiscordVerifiesRemoteRoleAbsence() {
+        ConnectorProperties props = new ConnectorProperties();
+        props.setGithubToken("test-gh-token");
+        props.setGithubOrg("acme-org");
+        props.setDiscordBotToken("test-dc-token");
+        props.setDiscordGuildId("guild-1");
+
+        RestClient.Builder ghBuilder = RestClient.builder();
+        MockRestServiceServer ghServer = MockRestServiceServer.bindTo(ghBuilder).build();
+        ghServer.expect(requestTo("https://api.github.com/orgs/acme-org/teams/eng/memberships/alice-gh"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN));
+
+        GitHubConnector gh = new GitHubConnector(props, ghBuilder);
+        Employee emp = new Employee();
+        emp.setGithubUsername("alice-gh");
+        emp.setDiscordId("dc-1");
+
+        ProvisioningTask ghRemove = new ProvisioningTask();
+        ghRemove.setTargetSystem(PolicyApp.GITHUB);
+        ghRemove.setOperation(PolicyActionType.REMOVE_FROM_TEAM);
+        ghRemove.setEntitlementKey("eng");
+
+        ConnectorOutcome forbidden = gh.execute(ghRemove, emp, new IntegrationConfig());
+        assertThat(forbidden.success()).isFalse();
+        assertThat(forbidden.transientFailure()).isFalse();
+        assertThat(forbidden.errorCode()).isEqualTo("HTTP_403");
+        ghServer.verify();
+
+        RestClient.Builder dcBuilder = RestClient.builder();
+        MockRestServiceServer dcServer = MockRestServiceServer.bindTo(dcBuilder).build();
+        dcServer.expect(requestTo("https://discord.com/api/v10/guilds/guild-1/members/dc-1"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"roles\":[\"other-role\"]}", org.springframework.http.MediaType.APPLICATION_JSON));
+        dcServer.expect(requestTo("https://discord.com/api/v10/guilds/guild-1/members/dc-1"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"roles\":[\"dev-role\"]}", org.springframework.http.MediaType.APPLICATION_JSON));
+
+        DiscordConnector dc = new DiscordConnector(props, dcBuilder);
+        ProvisioningTask dcRemove = new ProvisioningTask();
+        dcRemove.setTargetSystem(PolicyApp.DISCORD);
+        dcRemove.setOperation(PolicyActionType.REMOVE_ROLE);
+        dcRemove.setEntitlementKey("dev-role");
+
+        assertThat(dc.verifyEntitlementAbsent(dcRemove, emp, new IntegrationConfig())).isTrue();
+        assertThat(dc.verifyEntitlementAbsent(dcRemove, emp, new IntegrationConfig())).isFalse();
+        dcServer.verify();
+    }
 }

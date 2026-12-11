@@ -80,6 +80,12 @@ public class Employee {
     @Column(name = "plan_version", nullable = false)
     private Long planVersion = 0L;
 
+    @Column(name = "revocation_due_at")
+    private Instant revocationDueAt;
+
+    @Column(name = "revocation_completed_at")
+    private Instant revocationCompletedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "account_security_status", nullable = false, length = 32)
     private AccountSecurityStatus accountSecurityStatus = AccountSecurityStatus.ACTIVE;
@@ -179,6 +185,12 @@ public class Employee {
 
     public Long getPlanVersion() { return planVersion; }
     public void setPlanVersion(Long planVersion) { this.planVersion = planVersion; }
+
+    public Instant getRevocationDueAt() { return revocationDueAt; }
+    public void setRevocationDueAt(Instant revocationDueAt) { this.revocationDueAt = revocationDueAt; }
+
+    public Instant getRevocationCompletedAt() { return revocationCompletedAt; }
+    public void setRevocationCompletedAt(Instant revocationCompletedAt) { this.revocationCompletedAt = revocationCompletedAt; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

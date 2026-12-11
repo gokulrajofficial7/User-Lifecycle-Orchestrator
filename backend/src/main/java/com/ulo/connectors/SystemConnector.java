@@ -22,4 +22,8 @@ public interface SystemConnector {
     default boolean verifyEntitlementAbsent(ProvisioningTask task, Employee employee, IntegrationConfig config) {
         return true;
     }
+
+    default boolean verifyEntitlementPresent(ProvisioningTask task, Employee employee, IntegrationConfig config) {
+        return false;
+    }
 }

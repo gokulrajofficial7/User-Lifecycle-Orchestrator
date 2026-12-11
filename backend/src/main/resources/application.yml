@@ -123,6 +123,11 @@ ulo:
     allowed-triggers: ${ULO_REQUEST_GENERATOR_ALLOWED_TRIGGERS:JOINER,MOVER,LEAVER}
     time-zone: ${ULO_REQUEST_GENERATOR_TIME_ZONE:UTC}
     poll-interval-ms: ${ULO_REQUEST_GENERATOR_POLL_MS:15000}
+  hr-events:
+    hmac-secret: ${ULO_HR_WEBHOOK_SECRET:}
+    replay-window-seconds: ${ULO_HR_WEBHOOK_REPLAY_SECONDS:300}
+    business-zone: ${ULO_BUSINESS_TIMEZONE:UTC}
+    exit-date-scheduler-enabled: ${ULO_EXIT_DATE_SCHEDULER_ENABLED:true}
 
 logging:
   level:

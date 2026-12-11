@@ -11,6 +11,8 @@ public class ConnectorProperties {
 
     private String discordBotToken = "";
     private String discordGuildId = "";
+    private String discordInviteChannelId = "";
+    private boolean discordJdaEnabled = true;
     private String discordApiBase = "https://discord.com/api/v10";
 
     private String slackBotToken = "";
@@ -38,6 +40,12 @@ public class ConnectorProperties {
 
     public String getDiscordGuildId() { return discordGuildId; }
     public void setDiscordGuildId(String discordGuildId) { this.discordGuildId = discordGuildId; }
+
+    public String getDiscordInviteChannelId() { return discordInviteChannelId; }
+    public void setDiscordInviteChannelId(String discordInviteChannelId) { this.discordInviteChannelId = discordInviteChannelId; }
+
+    public boolean isDiscordJdaEnabled() { return discordJdaEnabled; }
+    public void setDiscordJdaEnabled(boolean discordJdaEnabled) { this.discordJdaEnabled = discordJdaEnabled; }
 
     public String getDiscordApiBase() { return discordApiBase; }
     public void setDiscordApiBase(String discordApiBase) { this.discordApiBase = discordApiBase; }

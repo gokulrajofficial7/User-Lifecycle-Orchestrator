@@ -26,7 +26,9 @@ public class ConnectorRouter implements ConnectorExecutor {
                            IntegrationConfigRepository integrationConfigRepository,
                            ConnectorProperties connectorProperties) {
         for (SystemConnector c : connectorList) {
-            connectors.put(c.system(), c);
+            if (c.system() != null) {
+                connectors.put(c.system(), c);
+            }
         }
         this.integrationConfigRepository = integrationConfigRepository;
         this.connectorProperties = connectorProperties;
@@ -53,17 +55,41 @@ public class ConnectorRouter implements ConnectorExecutor {
             return ConnectorOutcome.simulatedOk(simId);
         }
         ConnectorOutcome outcome = connector.execute(task, employee, config);
-        if (outcome.success() && isRevokeOperation(task.getOperation())) {
-            boolean absent = connector.verifyEntitlementAbsent(task, employee, config);
-            if (!absent) {
-                return ConnectorOutcome.transientError(
-                        "REMOTE_ABSENCE_NOT_VERIFIED",
-                        "Remote entitlement could not be verified absent after revocation"
-                );
+        if (isRevokeOperation(task.getOperation())) {
+            if (outcome.success()) {
+                boolean absent = connector.verifyEntitlementAbsent(task, employee, config);
+                if (!absent) {
+                    return ConnectorOutcome.transientError(
+                            "REMOTE_ABSENCE_NOT_VERIFIED",
+                            "Remote entitlement could not be verified absent after revocation"
+                    );
+                }
+                return ConnectorOutcome.revokedVerified(outcome.externalAccountId(), false);
             }
-            return ConnectorOutcome.revokedVerified(outcome.externalAccountId(), false);
+            if ("HTTP_404".equals(outcome.errorCode()) && connector.verifyEntitlementAbsent(task, employee, config)) {
+                return ConnectorOutcome.revokedVerified(employee.getEmployeeCode(), false);
+            }
         }
         return outcome;
+    }
+
+    @Override
+    public boolean verify(ProvisioningTask task, Employee employee) {
+        SystemConnector connector = connectors.get(task.getTargetSystem());
+        if (connector == null || !connector.isConfigured()) {
+            return false;
+        }
+        IntegrationConfig config = integrationConfigRepository.findBySystemName(task.getTargetSystem()).orElse(null);
+        if (config != null && !config.isEnabled()) {
+            return false;
+        }
+        if (isRevokeOperation(task.getOperation())) {
+            return connector.verifyEntitlementAbsent(task, employee, config);
+        }
+        if (task.getOperation() == PolicyActionType.ADD_TO_TEAM || task.getOperation() == PolicyActionType.ASSIGN_ROLE) {
+            return connector.verifyEntitlementPresent(task, employee, config);
+        }
+        return false;
     }
 
     private boolean isRevokeOperation(PolicyActionType op) {

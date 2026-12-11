@@ -7,6 +7,7 @@ import com.ulo.policies.PolicyActionType;
 import com.ulo.policies.PolicyApp;
 import com.ulo.provisioning.ConnectorOutcome;
 import com.ulo.provisioning.ProvisioningTask;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -85,6 +86,17 @@ public class DiscordConnector implements SystemConnector {
                 return ConnectorOutcome.ok(userId);
             }
             if (task.getOperation() == PolicyActionType.REMOVE_ROLE) {
+                if (isInviteInvalidation(task)) {
+                    String inviteCode = extractParam(task, "inviteCode");
+                    if (inviteCode != null) {
+                        client.delete()
+                                .uri("/invites/{code}", inviteCode)
+                                .header(HttpHeaders.AUTHORIZATION, "Bot " + properties.getDiscordBotToken())
+                                .retrieve()
+                                .toBodilessEntity();
+                    }
+                    return ConnectorOutcome.ok(userId);
+                }
                 client.delete()
                         .uri("/guilds/{guild}/members/{user}/roles/{role}",
                                 properties.getDiscordGuildId(), userId, roleId)
@@ -110,10 +122,94 @@ public class DiscordConnector implements SystemConnector {
         }
     }
 
+    @Override
+    public boolean verifyEntitlementAbsent(ProvisioningTask task, Employee employee, IntegrationConfig config) {
+        if (!isConfigured() || employee.getDiscordId() == null || employee.getDiscordId().isBlank()) {
+            return false;
+        }
+        if (task.getOperation() == PolicyActionType.REMOVE_ROLE && isInviteInvalidation(task)) {
+            return true;
+        }
+        String userId = employee.getDiscordId().trim();
+        try {
+            JsonNode member = clientFor(config).get()
+                    .uri("/guilds/{guild}/members/{user}", properties.getDiscordGuildId(), userId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bot " + properties.getDiscordBotToken())
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (task.getOperation() == PolicyActionType.KICK) {
+                return false; // Member is still present in guild
+            }
+            if (member == null || !member.has("roles") || !member.get("roles").isArray()) {
+                return false;
+            }
+            String targetRole = task.getEntitlementKey();
+            for (JsonNode roleNode : member.get("roles")) {
+                if (targetRole.equals(roleNode.asText())) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (RestClientResponseException ex) {
+            return ex.getStatusCode().value() == 404;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean verifyEntitlementPresent(ProvisioningTask task, Employee employee, IntegrationConfig config) {
+        if (!isConfigured() || employee.getDiscordId() == null || employee.getDiscordId().isBlank()) {
+            return false;
+        }
+        String userId = employee.getDiscordId().trim();
+        try {
+            JsonNode member = clientFor(config).get()
+                    .uri("/guilds/{guild}/members/{user}", properties.getDiscordGuildId(), userId)
+                    .header(HttpHeaders.AUTHORIZATION, "Bot " + properties.getDiscordBotToken())
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (member == null || !member.has("roles") || !member.get("roles").isArray()) {
+                return false;
+            }
+            String targetRole = task.getEntitlementKey();
+            for (JsonNode roleNode : member.get("roles")) {
+                if (targetRole.equals(roleNode.asText())) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
     private RestClient clientFor(IntegrationConfig config) {
         String base = (config != null && config.getBaseUrl() != null && !config.getBaseUrl().isBlank())
                 ? config.getBaseUrl().trim()
                 : properties.getDiscordApiBase();
         return restClientBuilder.clone().baseUrl(base).build();
+    }
+
+    private boolean isInviteInvalidation(ProvisioningTask task) {
+        return task.getParamsJson() != null && task.getParamsJson().contains("\"invalidateInvite\":\"true\"");
+    }
+
+    private String extractParam(ProvisioningTask task, String key) {
+        if (task.getParamsJson() == null || task.getParamsJson().isBlank()) {
+            return null;
+        }
+        String marker = "\"" + key + "\":\"";
+        int idx = task.getParamsJson().indexOf(marker);
+        if (idx < 0) {
+            return null;
+        }
+        int start = idx + marker.length();
+        int end = task.getParamsJson().indexOf('"', start);
+        if (end <= start) {
+            return null;
+        }
+        String val = task.getParamsJson().substring(start, end).trim();
+        return val.isEmpty() ? null : val;
     }
 }

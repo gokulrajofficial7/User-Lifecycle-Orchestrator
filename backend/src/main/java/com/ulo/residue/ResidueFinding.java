@@ -47,6 +47,9 @@ public class ResidueFinding {
     @Column(nullable = false, length = 32)
     private String status = "OPEN";
 
+    @Column(name = "verification_status", length = 32)
+    private String verificationStatus;
+
     @Column(name = "detected_at", nullable = false)
     private Instant detectedAt;
 
@@ -87,6 +90,8 @@ public class ResidueFinding {
     public void setSeverity(String severity) { this.severity = severity; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getVerificationStatus() { return verificationStatus; }
+    public void setVerificationStatus(String verificationStatus) { this.verificationStatus = verificationStatus; }
     public Instant getDetectedAt() { return detectedAt; }
     public void setDetectedAt(Instant detectedAt) { this.detectedAt = detectedAt; }
     public Instant getResolvedAt() { return resolvedAt; }
