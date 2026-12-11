@@ -83,3 +83,13 @@ Open **http://localhost:5173/login** in your browser.
   - `ExitDateLifecycleJob`: Scans `employees.expiry_date <= today` in `ulo.hr-events.business-zone` and triggers idempotent `LEAVER` plans (`exit-date:{id}:{date}`).
 - **Background Worker & Reconciliation:** `ProvisioningWorkerJob` recovers expired `RUNNING` leases (`recoverExpiredLeases`), runs verify-before-retry (`ConnectorExecutor.verify`), and `ReconciliationJob` / `POST /api/v1/residue/reconcile` (`HR_ADMIN`) records `reconciliation_runs` alongside `ResidueService` findings.
 - **Notifications:** Opening the header bell (`CLOSED -> OPEN`) calls `PATCH /api/v1/notifications/read-all`, persists read state in MySQL, and hides the unread badge only after backend confirmation.
+
+## 6. Optional Live Discord & GitHub Test Setup (Dedicated Sandbox Only)
+- **Discord Test Server & Bot (`DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `ULO_DISCORD_JDA_ENABLED=true`):**
+  1. Create a **dedicated test Discord server** (never use a production/community server). Enable Developer Mode in Discord User Settings → Advanced to copy your **Guild (Server) ID** and test **Role ID**.
+  2. In the [Discord Developer Portal](https://discord.com/developers/applications), create an application → **Bot** → enable **Server Members Intent** (`GUILD_MEMBERS`) → copy the Bot Token into a local ignored `.env` or PowerShell `$env:DISCORD_BOT_TOKEN`.
+  3. Invite the bot to your test server with **Manage Roles** and **Kick Members** permissions, and drag the bot's role **above** the test role you want ULO to assign/remove.
+  4. Set `employees.discord_id` on a fictional test employee to a test Discord user ID, and set `ULO_CONNECTORS_SIMULATED_MODE=false`.
+- **GitHub Test Org & Team (`GITHUB_TOKEN`, `GITHUB_ORG`):**
+  1. Create a **dedicated test GitHub organization** and test team (never use a production org).
+  2. Generate a fine-grained/classic PAT with `admin:org` (or team membership read/write) scope and export `$env:GITHUB_TOKEN` and `$env:GITHUB_ORG` locally (never commit tokens).

@@ -208,7 +208,7 @@
   - Added `NotificationServiceTest`, `AccessGrantDuplicateRevocationTest`, and updated frontend tests (`96/96` backend, `76/76` frontend).
 
 ## Automation-First IAM / IGA & Notification Read-on-Open Hardening
-- **Status**: Complete (H2 + Live Browser verified; live external GitHub/Discord/MySQL CLI integration documented)
+- **Status**: Complete (H2 `108/108` + MySQL 8 Testcontainers `MySqlFlywayContainerIT` `1/1` (`V1`–`V24`) + Direct MySQL 9.7.0 + Live Browser verified; live external GitHub/Discord tokens optional/unconfigured locally)
 - **Summary**:
   - **Notification Read-on-Open:** Updated `PATCH /api/v1/notifications/read-all` (`NotificationController`, `NotificationService`) to return `{ updated, unreadCount }` and `NotificationsMenu.tsx` to trigger on genuine `CLOSED -> OPEN` transitions, cancel in-flight polls, update from authoritative `unreadCount`, and offer inline retry on failure.
   - **Migration `V24__automation_first_lifecycle.sql`:** Added `employees.revocation_due_at`, `employees.revocation_completed_at`, `residue_findings.verification_status`, `hr_events` (with `UNIQUE (event_id)`), and `reconciliation_runs`.
