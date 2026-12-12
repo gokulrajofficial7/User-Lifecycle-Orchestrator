@@ -132,10 +132,12 @@ public class AccessGrantService implements GrantReconciliationHook, GrantRemoval
                     )
                     .orElseGet(AccessGrant::new);
 
+            String mode = outcome.simulated() ? "SIMULATED" : "REAL";
             grant.setEmployee(employee);
             grant.setTargetSystem(task.getTargetSystem());
             grant.setEntitlementKey(task.getEntitlementKey());
             grant.setExternalAccountId(outcome.externalAccountId());
+            grant.setExecutionMode(mode);
             grant.setStatus(AccessGrantStatus.ACTIVE);
             grant.setGrantedAt(now);
             grant.setRevokedAt(null);
@@ -152,7 +154,9 @@ public class AccessGrantService implements GrantReconciliationHook, GrantRemoval
                     Map.of(
                             "employeeId", employee.getId(),
                             "targetSystem", saved.getTargetSystem().name(),
-                            "entitlementKey", saved.getEntitlementKey()
+                            "entitlementKey", saved.getEntitlementKey(),
+                            "executionMode", mode,
+                            "simulated", outcome.simulated()
                     )
             );
             return;

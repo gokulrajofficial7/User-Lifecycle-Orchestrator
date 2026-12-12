@@ -279,6 +279,26 @@ export function AccessPage() {
       key: 'status',
       header: 'Status',
       render: (g) => {
+        const isSimulatedActive =
+          g.status === 'ACTIVE' &&
+          (g.simulatedRoleStatus === 'SIMULATED_ASSIGNED' ||
+            g.executionMode === 'SIMULATED' ||
+            g.externalAccountId?.startsWith('DEMO-SIMULATED:'));
+        if (isSimulatedActive) {
+          return (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Pill status="pending_approval" label="SIMULATED_ASSIGNED" />
+                <span className="rounded-sm border border-border-light bg-canvas px-1.5 py-0.5 font-mono text-[0.6875rem] text-secondary-text">
+                  SIMULATED
+                </span>
+              </div>
+              <p className="max-w-[230px] text-[0.6875rem] text-secondary-text">
+                Simulated provisioning — no real {g.targetSystem} role was changed.
+              </p>
+            </div>
+          );
+        }
         const m = mapGrantPill(g.status);
         return <Pill status={m.pill} label={m.label} />;
       },
@@ -366,6 +386,21 @@ export function AccessPage() {
       header: 'Status',
       render: (t) => {
         const m = mapTaskPill(t.status);
+        if (t.executionMode === 'SIMULATED') {
+          return (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Pill status={m.pill} label={t.status === 'DONE' ? 'COMPLETED' : m.label} />
+                <span className="rounded-sm border border-border-light bg-canvas px-1.5 py-0.5 font-mono text-[0.6875rem] text-secondary-text">
+                  SIMULATED
+                </span>
+              </div>
+              <p className="max-w-[230px] text-[0.6875rem] text-secondary-text">
+                Simulated execution — no live {t.targetSystem} API call made.
+              </p>
+            </div>
+          );
+        }
         return <Pill status={m.pill} label={m.label} />;
       },
     },

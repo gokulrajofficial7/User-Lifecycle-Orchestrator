@@ -80,6 +80,9 @@ public class AccessGrant {
     @Column(name = "revocation_attempt", nullable = false)
     private int revocationAttempt = 0;
 
+    @Column(name = "execution_mode", length = 32)
+    private String executionMode;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -157,6 +160,9 @@ public class AccessGrant {
 
     public int getRevocationAttempt() { return revocationAttempt; }
     public void setRevocationAttempt(int revocationAttempt) { this.revocationAttempt = revocationAttempt; }
+
+    public String getExecutionMode() { return executionMode; }
+    public void setExecutionMode(String executionMode) { this.executionMode = executionMode; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

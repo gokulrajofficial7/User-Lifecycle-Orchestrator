@@ -93,3 +93,7 @@ Open **http://localhost:5173/login** in your browser.
 - **GitHub Test Org & Team (`GITHUB_TOKEN`, `GITHUB_ORG`):**
   1. Create a **dedicated test GitHub organization** and test team (never use a production org).
   2. Generate a fine-grained/classic PAT with `admin:org` (or team membership read/write) scope and export `$env:GITHUB_TOKEN` and `$env:GITHUB_ORG` locally (never commit tokens).
+
+## 7. Troubleshooting Direct `mvnw spring-boot:run` (`app.jwt.secret must not be blank`)
+- `application.yml` defaults `spring.profiles.active` to `mysql` and reads `app.jwt.secret` from `${JWT_SECRET:}` (or an ignored local `.env` file).
+- If you run `.\mvnw.cmd spring-boot:run` directly without `.\START_ULO.ps1`, set a >= 32-byte `$env:JWT_SECRET` in PowerShell (or in your local `.env`, never committed) first, or use `.\START_ULO.ps1` which populates local runtime env vars automatically.

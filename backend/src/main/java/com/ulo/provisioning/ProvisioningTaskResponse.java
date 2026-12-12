@@ -20,6 +20,7 @@ public record ProvisioningTaskResponse(
         String errorCode,
         String errorMessage,
         Long planVersion,
+        String executionMode,
         Instant nextRetryAt,
         Instant executedAt,
         Instant createdAt
@@ -40,6 +41,7 @@ public record ProvisioningTaskResponse(
                 task.getErrorCode(),
                 task.getErrorMessage(),
                 task.getPlanVersion(),
+                task.getExecutionMode(),
                 task.getNextRetryAt(),
                 task.getExecutedAt(),
                 task.getCreatedAt()

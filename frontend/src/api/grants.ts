@@ -4,12 +4,7 @@ import type { PolicyApp } from './policies';
 export type AccessGrantStatus = 'ACTIVE' | 'PENDING_USER' | 'REVOKED';
 
 export type RevocationOperationStatus =
-  | 'NONE'
-  | 'REQUESTED'
-  | 'QUEUED'
-  | 'EXECUTING'
-  | 'FAILED'
-  | 'COMPLETED';
+  'NONE' | 'REQUESTED' | 'QUEUED' | 'EXECUTING' | 'FAILED' | 'COMPLETED';
 
 export type RevocationInitiatorType =
   | 'EMPLOYEE_REQUESTED_REMOVAL'
@@ -36,6 +31,8 @@ export interface AccessGrantDto {
   revocationTaskId?: number | null;
   revocationRequestedAt?: string | null;
   revocationAttempt?: number;
+  executionMode?: 'REAL' | 'SIMULATED' | null;
+  simulatedRoleStatus?: string | null;
 }
 
 export interface CatalogResourceDto {

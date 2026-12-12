@@ -318,7 +318,9 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
             }
 
             if (outcome.success()) {
+                String mode = outcome.simulated() ? "SIMULATED" : "REAL";
                 task.setStatus(ProvisioningTaskStatus.DONE);
+                task.setExecutionMode(mode);
                 task.setExecutedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
                 task.setLockedUntil(null);
                 task.setErrorCode(null);
@@ -334,7 +336,11 @@ public class ProvisioningService implements ProvisioningPlanDispatcher {
                         "PROVISIONING_TASK_DONE",
                         "PROVISIONING_TASK",
                         String.valueOf(task.getId()),
-                        Map.of("employeeId", employee.getId(), "targetSystem", task.getTargetSystem().name())
+                        Map.of(
+                                "employeeId", employee.getId(),
+                                "targetSystem", task.getTargetSystem().name(),
+                                "executionMode", mode
+                        )
                 );
 
                 if (notificationService != null) {

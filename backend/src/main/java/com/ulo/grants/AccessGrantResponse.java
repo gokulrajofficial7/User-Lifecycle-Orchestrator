@@ -22,9 +22,18 @@ public record AccessGrantResponse(
         String revocationReason,
         Long revocationTaskId,
         Instant revocationRequestedAt,
-        int revocationAttempt
+        int revocationAttempt,
+        String executionMode,
+        String simulatedRoleStatus
 ) {
     public static AccessGrantResponse from(AccessGrant grant) {
+        String mode = grant.getExecutionMode();
+        if (mode == null && grant.getExternalAccountId() != null && grant.getExternalAccountId().startsWith("DEMO-SIMULATED:")) {
+            mode = "SIMULATED";
+        }
+        String simRoleStatus = ("SIMULATED".equals(mode) && grant.getStatus() == AccessGrantStatus.ACTIVE)
+                ? "SIMULATED_ASSIGNED"
+                : null;
         return new AccessGrantResponse(
                 grant.getId(),
                 grant.getEmployee().getId(),
@@ -43,7 +52,9 @@ public record AccessGrantResponse(
                 grant.getRevocationReason(),
                 grant.getRevocationTaskId(),
                 grant.getRevocationRequestedAt(),
-                grant.getRevocationAttempt()
+                grant.getRevocationAttempt(),
+                mode,
+                simRoleStatus
         );
     }
 }

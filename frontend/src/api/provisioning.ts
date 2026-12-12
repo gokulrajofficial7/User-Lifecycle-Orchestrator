@@ -19,6 +19,7 @@ export interface ProvisioningTaskDto {
   errorCode: string | null;
   errorMessage: string | null;
   planVersion: number;
+  executionMode?: 'REAL' | 'SIMULATED' | null;
   nextRetryAt: string | null;
   executedAt: string | null;
   createdAt: string;

@@ -137,4 +137,65 @@ describe('AccessPage', () => {
       expect(retried).toBe(true);
     });
   });
+
+  it('displays SIMULATED_ASSIGNED, COMPLETED, and SIMULATED labels for simulated Discord provisioning', async () => {
+    const user = userEvent.setup();
+
+    server.use(
+      http.get(`${API_BASE}/api/v1/grants`, () =>
+        HttpResponse.json([
+          {
+            id: 22,
+            employeeId: 10,
+            employeeName: 'Sim Joiner',
+            employeeEmail: 'sim.joiner@technova.example',
+            targetSystem: 'DISCORD',
+            entitlementKey: 'dev-role',
+            externalAccountId: 'DEMO-SIMULATED:discord-tn-sim-1',
+            status: 'ACTIVE',
+            grantedAt: '2026-12-12T10:00:00Z',
+            expiresAt: null,
+            revokedAt: null,
+            executionMode: 'SIMULATED',
+            simulatedRoleStatus: 'SIMULATED_ASSIGNED',
+          },
+        ]),
+      ),
+      http.get(`${API_BASE}/api/v1/approvals/expired`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/api/v1/provisioning/tasks`, () =>
+        HttpResponse.json([
+          {
+            id: 77,
+            employeeId: 10,
+            employeeName: 'Sim Joiner',
+            employeeEmail: 'sim.joiner@technova.example',
+            approvalRequestId: 5,
+            targetSystem: 'DISCORD',
+            operation: 'ASSIGN_ROLE',
+            entitlementKey: 'dev-role',
+            status: 'DONE',
+            attemptCount: 1,
+            maxAttempts: 3,
+            errorCode: null,
+            errorMessage: null,
+            planVersion: 1,
+            executionMode: 'SIMULATED',
+            nextRetryAt: null,
+            executedAt: '2026-12-12T10:00:00Z',
+            createdAt: '2026-12-12T10:00:00Z',
+          },
+        ]),
+      ),
+    );
+
+    renderAccess();
+
+    expect(await screen.findByText('SIMULATED_ASSIGNED')).toBeInTheDocument();
+    expect(screen.getByText('SIMULATED')).toBeInTheDocument();
+    expect(screen.getByText(/no real DISCORD role was changed/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Provisioning queue/i }));
+    expect(await screen.findByText('COMPLETED')).toBeInTheDocument();
+    expect(screen.getByText(/no live DISCORD API call made/i)).toBeInTheDocument();
+  });
 });

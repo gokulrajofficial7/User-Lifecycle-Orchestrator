@@ -82,6 +82,9 @@ public class ProvisioningTask {
     @Column(name = "locked_until")
     private Instant lockedUntil;
 
+    @Column(name = "execution_mode", length = 32)
+    private String executionMode;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -156,6 +159,9 @@ public class ProvisioningTask {
 
     public Instant getLockedUntil() { return lockedUntil; }
     public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
+
+    public String getExecutionMode() { return executionMode; }
+    public void setExecutionMode(String executionMode) { this.executionMode = executionMode; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
